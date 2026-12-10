@@ -1,0 +1,1232 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>住まいの立体プラン｜住宅3Dビュー</title>
+<style>
+:root {
+  --paper:#f4f2eb; --card:#fcfbf7; --ink:#202c25; --quiet:#58645b;
+  --forest:#234d3e; --mint:#dce8df; --line:#dcded3; --canvas:#e9ebe2; --r:12px;
+  --mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
+  font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;
+  font-synthesis:none; color:var(--ink); background:var(--paper);
+}
+* { box-sizing:border-box }
+body { margin:0; min-width:290px }
+button, summary { color:inherit; font:inherit }
+button { cursor:pointer }
+button:focus-visible, summary:focus-visible, canvas:focus-visible { outline:2px solid #487d62; outline-offset:2px }
+[hidden] { display:none !important }
+.app { max-width:1560px; margin:auto; padding:0 clamp(12px,3.8vw,60px) 32px }
+.masthead { display:flex; justify-content:space-between; align-items:end; gap:16px; padding:28px 0 18px }
+.brand { display:flex; gap:15px; align-items:center }
+.mark { width:49px; height:49px; display:grid; place-items:center; color:var(--forest); border:1px solid #bac9bc; border-radius:13px; background:#e5ebe1; flex:none }
+.mark svg { width:28px; height:28px; fill:none; stroke:currentColor; stroke-width:1.25; stroke-linecap:round; stroke-linejoin:round }
+.eyebrow,.dimension,.section-no,.stage-code,.view-tag,.axis-caption,.footer-index { font:600 10px/1.2 var(--mono); letter-spacing:.135em; text-transform:uppercase }
+.eyebrow { color:var(--forest); margin:0 0 5px }
+h1 { font-size:clamp(21px,3vw,35px); font-weight:650; letter-spacing:.02em; line-height:1.18; margin:0 }
+.dimension { text-align:right; color:var(--quiet); padding-bottom:3px; line-height:1.55 }
+.dimension b { color:var(--ink); font-weight:650 }
+.workspace { display:grid; grid-template-columns:minmax(0,1fr) 295px; gap:12px; align-items:stretch }
+.viewer, .sidebar { background:var(--card); border:1px solid var(--line); border-radius:var(--r); min-width:0 }
+.viewer { display:flex; flex-direction:column; overflow:hidden }
+.toolbar { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; border-bottom:1px solid var(--line) }
+.mode-control { display:flex; gap:3px; align-items:center; background:#eeeee7; border:1px solid #e1e4da; border-radius:9px; padding:3px; min-width:0 }
+.chip { min-height:36px; min-width:0; display:inline-flex; align-items:center; justify-content:center; gap:6px; border:1px solid transparent; border-radius:6px; padding:5px 10px; background:transparent; font-size:12px; font-weight:640; line-height:1.25; text-align:center; transition:background-color .15s,color .15s }
+.chip:hover,.thin:hover { background:#e9eee6 }
+.chip[aria-pressed="true"] { background:var(--forest); color:#fff; border-color:var(--forest) }
+.chip:disabled,.thin:disabled { cursor:not-allowed; opacity:.44 }
+.chip svg,.thin svg,.action svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; flex:none }
+.thin { background:transparent; min-height:36px; padding:4px 7px; border:1px solid transparent; border-radius:6px; display:inline-flex; gap:5px; align-items:center; justify-content:center; font-size:11px; color:var(--quiet); white-space:nowrap }
+.stage { background:var(--canvas); position:relative; min-height:460px; flex:1 0 auto; isolation:isolate }
+#scene { position:absolute; inset:0; display:block; width:100%; height:100%; touch-action:none; cursor:grab }
+#scene:active { cursor:grabbing }
+body[data-mode="walk"] #scene { cursor:crosshair }
+.stage-header { position:absolute; z-index:1; pointer-events:none; inset:16px 16px auto; display:flex; align-items:flex-start; justify-content:space-between; gap:8px }
+.stage-code { margin:0 0 4px; color:var(--quiet); font-size:9px }
+.floor-display { display:table; max-width:min(40vw,330px); margin:0; padding:6px 10px; background:rgba(252,251,247,.91); border:1px solid rgba(112,132,113,.2); border-radius:8px; font-size:19px; line-height:1.25; font-weight:650 }
+.view-tag { display:inline-flex; align-items:center; gap:6px; min-height:25px; padding:4px 8px; color:#274b3c; background:rgba(248,249,242,.9); border:1px solid rgba(110,130,111,.23); border-radius:40px; white-space:nowrap }
+.view-tag::before { content:""; width:6px; height:6px; flex:none; background:#507f60; border-radius:50% }
+.quick { display:flex; position:absolute; pointer-events:none; z-index:2; bottom:13px; left:13px; right:13px; justify-content:space-between; align-items:end; gap:10px }
+.quick > * { pointer-events:auto }
+.stage-actions { display:flex; flex-direction:column; align-items:flex-start; gap:7px; min-width:0 }
+.door-action { display:none; align-items:center; justify-content:center; min-width:130px; min-height:46px; max-width:190px; border:2px solid #f3f7ef; border-radius:9px; padding:6px 11px; background:#274f40; color:#fff; box-shadow:0 2px 9px #263e3880; font-size:13px; font-weight:700; line-height:1.3; text-align:center; touch-action:manipulation }
+body[data-mode="walk"] .door-action:not([hidden]) { display:inline-flex }
+.door-action:hover,.door-action:active { background:#123e2d }
+.door-action:focus-visible { outline-offset:2px; outline-color:#234d3e }
+.stage:has(.door-action:not([hidden])) #toast { bottom:115px }
+.stage-nav { display:flex; gap:4px; padding:4px; background:rgba(252,251,247,.95); border:1px solid #c9d4c8; border-radius:9px; box-shadow:0 2px 7px #33443912; max-width:100% }
+.action { border:1px solid transparent; color:var(--forest); background:transparent; border-radius:5px; display:inline-flex; min-height:34px; align-items:center; justify-content:center; gap:3px; font-size:11px; padding:3px 6px; white-space:nowrap }
+.action:hover { background:var(--mint) }
+.action:disabled { opacity:.45; cursor:not-allowed }
+.action + .action { border-left-color:#dfe6da }
+.legend { min-height:18px; display:flex; align-items:center; gap:10px; min-width:0; color:var(--quiet); font-size:11px; line-height:1.25 }
+.legend span { white-space:nowrap }
+.legend span::before { content:""; display:inline-block; width:7px; height:7px; border-radius:2px; margin-right:4px; outline:1px solid #787f73; background:#efebe0 }
+.legend span:nth-child(2)::before { background:#c3a986 }
+.legend span:nth-child(3)::before { background:#b8cec0 }
+.caption-bar { display:flex; justify-content:space-between; align-items:center; gap:10px 20px; padding:9px 13px; min-height:42px; background:#f9f9f3; border-top:1px solid var(--line) }
+#caption { margin:0; font-size:12px; line-height:1.45; color:var(--quiet) }
+.dpad { display:none; grid-template-columns:repeat(3,35px); grid-template-rows:repeat(2,35px); gap:3px; touch-action:none; user-select:none }
+body[data-mode="walk"] .dpad { display:grid }
+.dpad button { display:grid; place-items:center; line-height:1; border:1px solid #a9bdaf; border-radius:7px; background:#f5f8efef; color:var(--forest); font-size:17px; touch-action:none; -webkit-touch-callout:none }
+.dpad button:active,.dpad button.pressed { background:var(--forest); color:white }
+.dpad [data-move="up"] { grid-column:2; grid-row:1 }
+.dpad [data-move="left"] { grid-column:1; grid-row:2 }
+.dpad [data-move="down"] { grid-column:2; grid-row:2 }
+.dpad [data-move="right"] { grid-column:3; grid-row:2 }
+.sidebar { padding:0 13px; display:flex; flex-direction:column }
+.section { padding:12px 0; min-width:0 }
+.section + .section { border-top:1px solid var(--line) }
+.section-title { display:flex; align-items:baseline; gap:7px; margin:0 0 8px; font-size:13px; font-weight:680 }
+.section-no { color:#688171; font-size:9px }
+.subtle { color:var(--quiet); font-size:11px; margin-left:auto }
+.floors,.roof-grid,.plans { display:grid; gap:4px }
+.floors { grid-template-columns:minmax(45px,1.22fr) repeat(5,minmax(0,1fr)) }
+.sidebar .floors [data-floor="-1"] { font-family:inherit; font-size:11px; white-space:nowrap }
+.roof-grid,.cellar-depths { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.cellar-depths { display:grid; gap:4px }
+.depth-picker { margin-top:10px; border-top:1px solid var(--line); padding-top:8px }
+.depth-picker .section-title { margin-bottom:5px }
+.depth-picker .chip { min-height:35px; white-space:nowrap }
+.depth-picker small { display:block; margin-top:4px; font-size:10px; line-height:1.5; color:var(--quiet) }
+.plans { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.sidebar .chip,.modal .chip { border-color:#dce2d7; background:#f4f5ee; justify-content:center; padding-inline:5px }
+.sidebar .chip:hover,.modal .chip:hover { background:var(--mint) }
+.sidebar .chip[aria-pressed="true"],.modal .chip[aria-pressed="true"] { background:var(--forest); color:#fff; border-color:var(--forest) }
+.floors .chip { font-family:var(--mono); font-size:13px }
+.plan-number { font:650 9px/1 var(--mono); border:1px solid currentColor; border-radius:3px; padding:2px 3px; opacity:.79 }
+.plan-line { color:var(--quiet); font-size:11px; line-height:1.4; margin:7px 0 0; min-height:1.35em }
+#map { display:block; width:100%; height:125px; border:1px solid #e0e5db; border-radius:7px; background:#eef0e8; cursor:crosshair }
+.map-tip { color:var(--quiet); font-size:10px; margin:5px 0 0; line-height:1.35 }
+details { color:var(--quiet); font-size:11px; line-height:1.65 }
+summary { cursor:pointer; font-weight:670; color:var(--forest); padding:1px 0 }
+details dl { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:8px 0 0 }
+details dd,details dt { margin:0 }
+details dt { color:var(--ink); font-weight:620 }
+kbd { font:600 .91em/1 var(--mono); background:#e9eee5; border:1px solid #dae1d5; border-radius:3px; padding:1px 3px; white-space:nowrap }
+.notes { display:grid; grid-template-columns:auto 1fr; align-items:start; gap:12px; margin:15px 0 0; border-top:1px solid #d5dbd0; padding:9px 2px 0; color:var(--quiet) }
+.footer-index { color:var(--forest); padding-top:3px }
+.notes summary { font-size:11px }
+.notes p { max-width:90ch; margin:6px 0 }
+.notes .basement-note { grid-column:2; color:#354a3c; font-size:11px; line-height:1.6; margin:0 }
+.basement-note b { color:#274c3c; font-weight:700 }
+.notes .footer-index { grid-row:1/3 }
+.modal { position:fixed; z-index:9; inset:0; background:#17271e70; display:grid; place-items:center; color:var(--ink); width:100%; height:100%; max-width:none; max-height:none; border:none; padding:12px; margin:0 }
+.modal-card { width:min(340px,100%); background:var(--card); border:1px solid var(--line); border-radius:13px; box-shadow:0 15px 35px #13271f30; padding:16px }
+.modal-head { display:flex; justify-content:space-between; align-items:center; gap:10px }
+.modal h2 { font-size:18px; margin:0 }
+.modal p { margin:4px 0 12px; color:var(--quiet); font-size:12px }
+.modal .floors { grid-template-columns:repeat(4,minmax(0,1fr)) }
+#toast { position:absolute; bottom:70px; left:50%; translate:-50%; z-index:3; max-width:72%; width:max-content; padding:6px 10px; background:#203f34; color:white; border-radius:6px; font-size:12px; pointer-events:none }
+#toast:empty { display:none }
+@media (max-width:1020px) {
+  .workspace { grid-template-columns:minmax(0,1fr) 258px }
+  .sidebar .chip { font-size:11px }
+  .sidebar .floors .chip { font-size:12px }
+}
+@media (max-width:740px) {
+  .app { padding-bottom:20px }
+  .masthead { padding:13px 0 10px }
+  .brand { gap:9px }
+  .mark { width:39px; height:39px; border-radius:9px }
+  .mark svg { width:23px; height:23px }
+  .eyebrow { font-size:9px; margin-bottom:3px }
+  .dimension { font-size:9px; letter-spacing:.075em }
+  .dimension span { display:none }
+  .workspace { display:flex; flex-direction:column; gap:8px }
+  .stage { height:clamp(315px,53dvh,600px); min-height:0 }
+  .stage-header { inset:10px 9px auto }
+  .stage-code { display:none }
+  .floor-display { font-size:15px; max-width:53vw; padding:4px 7px }
+  .view-tag { font-size:9px; min-height:24px; padding:3px 6px }
+  .toolbar { padding:5px 6px }
+  .mode-control { gap:2px }
+  .toolbar .chip { min-height:34px; padding-inline:7px; gap:4px }
+  .toolbar .chip svg,.toolbar .thin svg { width:14px; height:14px }
+  .quick { inset:auto 8px 8px; gap:6px }
+  .stage-nav { gap:2px; padding:3px }
+  .action { min-height:33px; padding:2px 4px; font-size:10px }
+  .action svg { width:13px; height:13px }
+  .caption-bar { padding:6px 8px; min-height:33px; gap:6px 10px; flex-wrap:wrap }
+  #caption { font-size:11px }
+  .legend { font-size:10px; min-height:auto }
+  .sidebar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:0 8px; gap:0 9px }
+  .section { padding:8px 0; border:0 }
+  .section-title { margin:0 0 6px; font-size:12px }
+  .subtle { font-size:9px }
+  .section + .section { border-top:none }
+  .section.floor-section { grid-column:1/-1 }
+  .section.roof-section,.section.plan-section,.section.map-section,.section.help-section { border-top:1px solid var(--line) }
+  .stage-actions { gap:6px }
+  .door-action { min-width:120px; max-width:min(165px,49vw); min-height:45px; font-size:12px }
+  .notes { gap:7px 9px }
+  .sidebar .chip { min-height:33px }
+  .plan-number { font-size:8px; padding:1px 2px }
+  #map { height:94px }
+  .notes { margin-top:10px }
+}
+@media (max-width:395px) {
+  .toolbar .chip { gap:4px; padding-inline:5px; font-size:11px }
+  .toolbar .thin { padding-inline:3px; font-size:10px }
+  .sidebar .chip { gap:3px; padding-inline:2px; font-size:10px }
+  .dimension { display:none }
+  .body-walk .action svg,body[data-mode="walk"] .action svg { display:none }
+  .dpad { grid-template-columns:repeat(3,32px); grid-template-rows:repeat(2,32px) }
+}
+@media (prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none !important } }
+.roomtags{position:absolute;pointer-events:none;inset:0;overflow:hidden}.roomtags span{position:absolute;transform:translate(-50%,-100%);padding:2px 5px;color:#35483f;background:#fffdf2d9;border:1px solid #a9ad9788;border-radius:3px;font:500 10px/1.35 system-ui;white-space:nowrap}.roomtags span:after{content:"";position:absolute;left:50%;top:100%;height:6px;border-left:1px solid #6a7660}.stage{background:radial-gradient(ellipse at 53% 64%,#eee7d6 0%,#ebe8dc 43%,#e8e9de 80%)}body[data-mode="walk"] .stage{background:linear-gradient(#a9c9d3 0%,#dce7dc 55%,#ddd9c9 75%)} @media(max-width:600px){.roomtags span{font-size:8px;padding:1px 2px}} </style>
+</head>
+<body data-mode="floor">
+<div class="app">
+  <header class="masthead">
+    <div class="brand">
+      <div class="mark" aria-hidden="true"><svg viewBox="0 0 28 28"><path d="M3 11.5 14 4l11 7.5v11L14 26 3 22.5zM14 26V15.5m-11-4 11 4 11-4M3 17l11 4 11-4M9 7.5l11 6M8.5 13.5v11"/></svg></div>
+      <div><p class="eyebrow">Residence / 3D study</p><h1>住まいの立体プラン</h1></div>
+    </div>
+    <div class="dimension"><b>4.95 m</b> 幅<span>　/　図面6枚</span></div>
+  </header>
+  <main class="workspace" aria-label="住宅3Dビュー">
+    <section class="viewer" aria-label="3D表示と操作">
+      <div class="toolbar">
+        <div class="mode-control" role="group" aria-label="表示モード">
+          <button type="button" class="chip" data-mode="floor" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m2 7 8-4 8 4-8 4zM2 10l8 4 8-4M2 13l8 4 8-4"/></svg>階別</button>
+          <button type="button" class="chip" data-mode="outside" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m2 9 8-6 8 6M4 8v9h12V8m-8 9v-5h4v5"/></svg>外観</button>
+          <button type="button" class="chip" data-mode="walk" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="11" cy="4" r="1.5"/><path d="m7 17 2-4 1-5m-5 3 3-3h3l2 3h3m-6 1 3 5"/></svg>室内を歩く</button>
+        </div>
+        <button type="button" class="thin" id="reset" aria-label="視点を初期位置に戻す"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 8a6 6 0 1 1 1.3 6.9M4 4v4h4"/></svg>視点リセット</button>
+      </div>
+      <div class="stage">
+        <canvas id="scene" tabindex="0" aria-label="住宅3Dモデル。ドラッグで視点を変更できます。">このビューを表示するには Canvas 対応ブラウザが必要です。</canvas>
+        <div class="stage-header">
+          <div><p class="stage-code">VIEW / CURRENT FLOOR</p><h2 id="floorTitle" class="floor-display">2階</h2></div>
+          <span class="view-tag" id="currentMode">階別ビュー</span>
+        </div>
+        <div id="toast" role="status" aria-live="polite"></div>
+        <div class="quick">
+          <div class="stage-actions">
+            <button type="button" class="door-action" id="doorAction" hidden>扉を開ける</button>
+            <div class="stage-nav" role="group" aria-label="階段とエレベーター">
+            <button type="button" class="action" id="downstairs" aria-label="階段で下へ"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 5h5v4h4v4h5m-4 0 4 0v-4"/></svg>階段 ↓</button>
+            <button type="button" class="action" id="upstairs" aria-label="階段で上へ"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 15h5v-4h4V7h5m-4 0 4 0v4"/></svg>階段 ↑</button>
+            <button type="button" class="action" id="lift" aria-label="エレベーターの行き先を選ぶ"><svg aria-hidden="true" viewBox="0 0 20 20"><rect x="3" y="2" width="14" height="16" rx="1"/><path d="M10 8v10M6 5l1-1 1 1m4-1 1 1 1-1"/></svg>EV</button>
+            </div>
+          </div>
+          <div class="dpad" role="group" aria-label="歩行操作">
+            <button type="button" data-move="up" aria-label="前進">↑</button>
+            <button type="button" data-move="down" aria-label="後退">↓</button>
+            <button type="button" data-move="left" aria-label="左へ移動">←</button>
+            <button type="button" data-move="right" aria-label="右へ移動">→</button>
+          </div>
+        </div>
+      </div>
+      <div class="caption-bar">
+        <p id="caption">ドラッグで回転・スクロールで拡大縮小</p>
+        <div class="legend" aria-label="モデルの凡例"><span>壁</span><span>家具・設備</span><span>ガラス</span></div>
+      </div>
+    </section>
+    <aside class="sidebar" aria-label="階とプランを選択">
+      <section class="section floor-section" aria-labelledby="floors-label">
+        <h2 class="section-title" id="floors-label"><span class="section-no">01</span> フロア</h2>
+        <div class="floors" role="group" aria-label="表示する階">
+          <button type="button" class="chip" data-floor="-1" aria-pressed="false" aria-label="半地下ワインセラー（仮設定）">半地下</button>
+          <button type="button" class="chip" data-floor="1" aria-pressed="false" aria-label="1階">1F</button>
+          <button type="button" class="chip" data-floor="2" aria-pressed="true" aria-label="2階">2F</button>
+          <button type="button" class="chip" data-floor="3" aria-pressed="false" aria-label="3階">3F</button>
+          <button type="button" class="chip" data-floor="4" aria-pressed="false" aria-label="4階">4F</button>
+          <button type="button" class="chip" data-floor="5" aria-pressed="false" aria-label="屋上">RF</button>
+        </div>
+        <div class="depth-picker">
+          <h3 class="section-title" id="cellar-depth-label">半地下の床位置 <span class="subtle">比較用・仮設定</span></h3>
+          <div class="cellar-depths" role="group" aria-labelledby="cellar-depth-label" aria-describedby="cellar-depth-note">
+            <button type="button" class="chip" id="cellarShallow" data-cellar-depth="0.90" aria-pressed="true" aria-label="浅い案：1階床から0.90メートル下（仮設定）">浅い案 0.90 m</button>
+            <button type="button" class="chip" id="cellarDeep" data-cellar-depth="1.65" aria-pressed="false" aria-label="深い案：1階床から1.65メートル下（仮設定）">深い案 1.65 m</button>
+          </div>
+          <small id="cellar-depth-note">1階床からの下がり幅。図面から読み取った寸法ではありません。</small>
+        </div>
+      </section>
+      <section class="section roof-section" aria-labelledby="roof-label">
+        <h2 class="section-title" id="roof-label"><span class="section-no">02</span> 屋根・屋上</h2>
+        <div class="roof-grid" role="group" aria-label="屋根のプラン">
+          <button type="button" class="chip" data-roof="0" aria-pressed="true">屋根案</button>
+          <button type="button" class="chip" data-roof="1" aria-pressed="false">屋上案</button>
+        </div>
+      </section>
+      <section class="section plan-section" aria-labelledby="plans-label">
+        <h2 class="section-title" id="plans-label"><span class="section-no">03</span> 2階の間取り <span class="subtle">4案</span></h2>
+        <div class="plans" role="group" aria-label="2階の間取り案">
+          <button type="button" class="chip" data-plan="0" aria-pressed="true" title="基本案：独立型アイランド＋デスク"><span class="plan-number">01</span>基本案</button>
+          <button type="button" class="chip" data-plan="1" aria-pressed="false" title="② L型キッチン"><span class="plan-number">02</span>L型</button>
+          <button type="button" class="chip" data-plan="2" aria-pressed="false" title="③ 横一列キッチン"><span class="plan-number">03</span>横一列</button>
+          <button type="button" class="chip" data-plan="3" aria-pressed="false" title="④ 独立ホール＋ソファ"><span class="plan-number">04</span>独立ホール</button>
+        </div>
+        <p class="plan-line" id="planTitle">独立型アイランド＋デスク</p>
+      </section>
+      <section class="section map-section" aria-labelledby="map-label">
+        <h2 class="section-title" id="map-label"><span class="section-no">04</span> フロアマップ</h2>
+        <canvas id="map" width="240" height="125" aria-label="現在のフロアマップ。歩行可能な位置を選択して移動できます。"></canvas>
+        <p class="map-tip">マップを選択すると、移動できる場所に視点を移せます。</p>
+      </section>
+      <section class="section help-section">
+        <details>
+          <summary>操作ガイド</summary>
+          <dl>
+            <dt>階別・外観</dt><dd>ドラッグで回転、スクロールで拡大・縮小。</dd>
+            <dt>室内を歩く</dt><dd>ドラッグで見回し、画面の矢印を長押しして移動。キーボードでは <kbd>W A S D</kbd> で移動。</dd>
+            <dt>扉の開閉</dt><dd>扉に近づき、画面に出るボタンをタップするか <kbd>E</kbd> キーを押します。扉の通り道に立っているときは、一歩下がってから閉めてください。</dd>
+            <dt>階の移動</dt><dd>1階で「階段 ↓」を押すと半地下へ、半地下で「階段 ↑」を押すと1階へ戻ります。EVは1〜4階のみ。屋上案の屋上へも階段を使います。</dd>
+          </dl>
+        </details>
+      </section>
+    </aside>
+  </main>
+  <footer class="notes">
+    <span class="footer-index">Model notes</span>
+    <p class="basement-note"><b>半地下は比較用の仮設定：</b>場所は1階図面の階段下。床を1階から0.90 mまたは1.65 m下とした場合を比べられます。いずれも図面寸法・設計値ではありません。天井は室内を歩くための表現で、上階との実際の納まりを示しません。入口・段数・棚・仕上げもイメージです。</p>
+    <details>
+      <summary>作成に使った図面とモデルの範囲</summary>
+      <p>図面6枚（1階配置、各階平面、2階の比較3案、屋根・屋上立面、屋上計画）を参照。建物幅は4.95 m、奥行きは1・2階が7.20 m、3・4階が5.85 m。2人乗りエレベーターは1〜4階です。屋上へは屋上案の階段で移動できます。</p>
+      <p>仕上げ、設備や開口部の高さ、家具等は概略表現です。間取りと動線を検討するためのモデルで、設計図書・施工図としては使用できません。</p>
+    </details>
+  </footer>
+</div>
+<div id="liftPanel" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="lift-label">
+  <div class="modal-card">
+    <div class="modal-head"><h2 id="lift-label">エレベーター</h2><button type="button" id="liftClose" class="thin" aria-label="行き先選択を閉じる">✕ 閉じる</button></div>
+    <p>行き先の階を選択してください。2人乗り・1〜4階。</p>
+    <div class="floors" role="group" aria-label="行き先">
+      <button type="button" class="chip" data-lift="1" aria-pressed="false">1F</button>
+      <button type="button" class="chip" data-lift="2" aria-pressed="false">2F</button>
+      <button type="button" class="chip" data-lift="3" aria-pressed="false">3F</button>
+      <button type="button" class="chip" data-lift="4" aria-pressed="false">4F</button>
+    </div>
+  </div>
+</div>
+<script>
+/* Illustrative geometry, metres; rear z=0, south/front z=max. */
+window.buildHome = ({ roof=0, plan=0, lev=[0,.25,3.18,6.08,8.98,11.89] }={}) => {
+  const parts=[], labels=[], W=4.95, E=.125;
+  const C={wall:"#e8e2d6",inner:"#efebe0",stone:"#b4a79a",cedar:"#ae7857",cedar2:"#986449",oak:"#bb936b",ash:"#d2ac82",smoke:"#383d3b",roof:"#424747",glass:"#9fc6c9",concrete:"#aaa6a0",ground:"#c7c6b5",street:"#767a78",linen:"#d9cdb7",sand:"#cebaa6",sage:"#87947d",blue:"#728993",clay:"#bc8772",white:"#f5f1ea",ceramic:"#dfdcd4",black:"#2d302e",green:"#5b7152",soil:"#695645",rust:"#9f5e47"};
+  const D=f=>f<=2?7.20:5.85, y=f=>lev[f], H=f=>Math.max(2.22,lev[f+1]-lev[f]-.20);
+  function box(f,k,x,yy,z,w,h,d,c,solid=false,cut=false){
+    if(w>.0001&&h>.0001&&d>.0001) parts.push({x,y:yy,z,w,h,d,c,f,k,solid,...cut&&{cut:true}});
+  }
+  function at(f,k,x,j,z,w,h,d,c,solid=false,cut=false){box(f,k,x,y(f)+j,z,w,h,d,c,solid,cut);}
+  function quad(f,k,a,b,c,d,col){parts.push({tri:[a,b,c],c:col,f,k,solid:false},{tri:[a,c,d],c:col,f,k,solid:false});}
+  function tri(f,k,a,b,c,col){parts.push({tri:[a,b,c],c:col,f,k,solid:false});}
+  function tag(f,x,z,t,j=.025){labels.push({f,x,y:y(f)+j,z,t});}
+  function wx(f,z,x1,x2,col=C.inner,h=H(f),cut=false){at(f,"wall",x1,0,z,x2-x1,h,.10,col,true,cut);}
+  function wz(f,x,z1,z2,col=C.inner,h=H(f),cut=false){at(f,"wall",x,0,z1,.10,h,z2-z1,col,true,cut);}
+  function beam(f,x,z,w,d,h=H(f),cut=false){at(f,"wall",x,2.04,z,w,h-2.04,d,C.inner,false,cut);}
+  function frontPane(f,x1,x2,z,sill=0,top=2.38,open=false){
+    const ww=x2-x1, p=.042;
+    at(f,"frame",x1,sill,z,p,top-sill,.08,C.smoke,false,true);
+    at(f,"frame",x2-p,sill,z,p,top-sill,.08,C.smoke,false,true);
+    at(f,"frame",x1,sill,z,ww,p,.08,C.smoke,false,true);
+    at(f,"frame",x1,top-p,z,ww,p,.08,C.smoke,false,true);
+    if(open){
+      at(f,"glass",x1+p,sill+p,z+.032,ww*.478-p,top-sill-2*p,.012,C.glass,true,true);
+      at(f,"frame",x1+ww*.478,sill,z,.046,top-sill,.08,C.smoke,false,true);
+    } else {
+      at(f,"glass",x1+p,sill+p,z+.032,ww-2*p,top-sill-2*p,.012,C.glass,true,true);
+      at(f,"frame",x1+ww*.50-p/2,sill,z,p,top-sill,.08,C.smoke,false,true);
+    }
+  }
+  function sideWall(f,x,z0,z1,win){
+    const cut=x>W*.5;
+    if(!win){at(f,"wall",x,0,z0,E,H(f),z1-z0,C.wall,true,cut);return;}
+    const [a,b,s,t]=win;
+    at(f,"wall",x,0,z0,E,H(f),a-z0,C.wall,true,cut);
+    at(f,"wall",x,0,b,E,H(f),z1-b,C.wall,true,cut);
+    at(f,"wall",x,0,a,E,s,b-a,C.wall,true,cut);
+    at(f,"wall",x,t,a,E,H(f)-t,b-a,C.wall,false,cut);
+    at(f,"glass",x+E/2,s+.035,a+.025,.012,t-s-.07,b-a-.05,C.glass,true,cut);
+    for(const zz of [a,(a+b)/2,b-.04])at(f,"frame",x,s,zz,E,t-s,.04,C.smoke,false,cut);
+    for(const yy of [s,t-.035])at(f,"frame",x,yy,a,E,.035,b-a,C.smoke,false,cut);
+  }
+  function floor(f,x,z,w,d,col=C.oak,th=.20){
+    at(f,"floor",x,-th,z,w,th,d,col);
+  }
+  function plankField(f,x,z,w,d,pitch=.18){
+    if(w<=0||d<=0)return;
+    const palette=["#cba57f","#c6a07a","#c59d75","#d0aa83","#c7a17d","#c3a17e","#cda982","#c59c77"];
+    for(let i=0; i<Math.ceil(w/pitch);i++) {
+      const a=x+i*pitch, span=Math.min(x+w-a,pitch)-.002;
+      const seam=z+d*(.33+.078*((i*7)%6));
+      at(f,"finish",a,-.004,z,span,.005,seam-z-.002,palette[i%palette.length]);
+      at(f,"finish",a,-.004,seam,span,.005,z+d-seam,palette[(i+3)%palette.length]);
+    }
+  }
+  function tiles(f,x,z,w,d,p=.28,col="#b9b4a9"){
+    for(let i=0;i<Math.ceil(w/p);i++)for(let j=0;j<Math.ceil(d/p);j++){
+      const xx=x+i*p,zz=z+j*p;
+      at(f,"finish",xx,.0005,zz,Math.min(p-.006,x+w-xx),.005,Math.min(p-.006,z+d-zz),col);
+    }
+  }
+  function framedArt(f,x,z,width=.42,j=1.42,c=C.sage,face="x"){
+    if(face==="x"){
+      at(f,"decor",x,j,z,.029,.37,width,C.ash);
+      at(f,"decor",x+.03,j+.034,z+.035,.009,.30,width-.07,C.white);
+      at(f,"decor",x+.04,j+.105,z+.09,.011,.15,width-.18,c);
+    }else{
+      at(f,"decor",x,j,z,width,.37,.029,C.ash);
+      at(f,"decor",x+.035,j+.034,z+.03,width-.07,.30,.009,C.white);
+      at(f,"decor",x+.09,j+.105,z+.04,width-.18,.15,.011,c);
+    }
+  }
+  function plant(f,x,z,r=.18,h=.65){
+    at(f,"decor",x,0,z,r,.24,r,"#8c7e6e");
+    at(f,"decor",x+.02,.235,z+.02,r-.04,.026,r-.04,C.soil);
+    at(f,"decor",x+r*.46,.24,z+r*.46,.018,h-.24,.018,C.soil);
+    for(let i=0;i<5;i++){const s=(i%2?1:-1),j=(i%3-1);
+      at(f,"decor",x+r*.40+s*r*.26,.34+i*(h-.32)/5,z+r*.38+j*r*.33,r*.56,.045,r*.50,i%2?"#778964":C.green);
+    }
+  }
+  function cabinet(f,x,z,w,d,h,body=C.cedar,top=C.white,front="z",n=2,base=0){
+    at(f,"furn",x,base+.045,z,w,h-.045,d,body,base<.10);
+    at(f,"furn",x-.008,base+h,z-.008,w+.016,.031,d+.016,top);
+    const div=(front==="z"?w:d)/n;
+    for(let i=0;i<n;i++){
+      if(front==="z"){at(f,"detail",x+i*div,base+.074,z+d,w/n-.010,h-.114,.015,body);
+        at(f,"detail",x+i*div+div*.29,base+h-.115,z+d+.017,div*.42,.013,.012,C.smoke);
+      }else{at(f,"detail",x-.015,base+.074,z+i*div,.015,h-.114,d/n-.010,body);
+        at(f,"detail",x-.026,base+h-.115,z+i*div+div*.29,.012,.013,div*.42,C.smoke);}
+    }
+  }
+  function closet(f,x,z,w,d,h=2.13,col=C.ash,front="z"){
+    cabinet(f,x,z,w,d,h,col,col,front,Math.max(1,Math.round((front==="z"?w:d)/.49)));
+    if(front==="z")at(f,"detail",x+.012,h*.57,z+d+.02,w-.024,.015,.012,C.ash);
+  }
+  function tap(f,x,z,j=.93){
+    at(f,"detail",x,j,z,.020,.19,.022,C.smoke);
+    at(f,"detail",x,j+.175,z,.020,.018,.115,C.smoke);
+  }
+  function sink(f,x,z,w,d,j=.90,c="#9ba3a0"){
+    at(f,"detail",x,j+.035,z,w,.013,d,C.smoke);
+    at(f,"detail",x+.026,j+.047,z+.025,w-.052,.009,d-.050,c);
+    at(f,"detail",x+w*.52,j+.056,z+d*.56,.035,.008,.035,"#6f7773");
+    tap(f,x+w*.53,z-.060,j+.04);
+  }
+  function burners(f,x,z,w,d,j=.90){
+    at(f,"detail",x,j+.032,z,w,.015,d,C.black);
+    for(let i=0;i<3;i++){
+      const a=i===2?.51:.20+.58*i, b=i===2?.70:.29;
+      at(f,"detail",x+w*a-.063,j+.048,z+d*b-.064,.126,.009,.126,"#4c4f4a");
+      at(f,"detail",x+w*a-.040,j+.059,z+d*b-.040,.080,.003,.080,"#232826");
+    }
+  }
+  function table(f,x,z,w,d,top=C.ash){
+    for(const xx of [x+.035,x+w-.081]) for(const zz of [z+.04,z+d-.086]) at(f,"furn",xx,0,zz,.046,.72,.046,C.cedar2,true);
+    at(f,"furn",x,.72,z,w,.058,d,top,true);
+  }
+  function chair(f,x,z,dir,color=C.sage){
+    for(let dx of [0,.33])for(let dz of [0,.33]) at(f,"furn",x+dx,.006,z+dz,.037,.43,.037,C.cedar2);
+    at(f,"furn",x-.02,.43,z-.02,.41,.053,.41,color,true);
+    if(dir==="z+"||dir==="z-")at(f,"furn",x,.48,z+(dir==="z+"?0:.34),.37,.34,.036,C.ash);
+    else at(f,"furn",x+(dir==="x+"?0:.34),.48,z,.036,.34,.37,C.ash);
+  }
+  function books(f,x,z,w,top=.79,face="z"){
+    for(let i=0;i<6;i++){
+      const rgb=[C.clay,C.sage,C.blue,C.linen,C.rust,C.smoke][i];
+      at(f,"detail",face==="z"?x+i*w/6:x,top,face==="z"?z:z+i*w/6,face==="z"?w/6-.008:.095,.11+(i*7%4)*.023,face==="z"?.095:w/6-.008,rgb);
+    }
+  }
+  function dining(f,x,z,w,d,chairs=4){
+    table(f,x,z,w,d);
+    for(const j of [z+.07,z+d-.44]){
+      chair(f,x-.47,j,"x+",C.linen); chair(f,x+w+.084,j,"x-",C.linen);
+    }
+    if(chairs>4) chair(f,x+w/2-.18,z-.46,"z+",C.linen);
+    at(f,"detail",x+w*.41,.779,z+d*.46,.18,.012,.23,"#d4c2a6");
+    at(f,"detail",x+w*.46,.79,z+d*.52,.08,.092,.08,C.sage);
+  }
+  function bed(f,x,z,w,d,col,headAtFront=false){
+    const head=headAtFront?z+d-.06:z, pi=headAtFront?z+d-.43:z+.10;
+    at(f,"furn",x,.075,z,w,.285,d,C.ash,true);
+    at(f,"furn",x-.028,0,head,w+.056,.73,.066,C.cedar2,true);
+    at(f,"furn",x+.018,.36,z+.045,w-.036,.15,d-.085,C.white);
+    at(f,"furn",x+.018,.506,z+(headAtFront?.045:.57),w-.036,.052,d-.615,col);
+    at(f,"furn",x+.018,.554,z+(headAtFront?d-.67:.57),w-.036,.022,.115,C.linen);
+    const n=w>1.25?2:1;
+    for(let i=0;i<n;i++)at(f,"furn",x+.072+i*(w-.12)/n,.51,pi,(w-.12)/n-.028,.091,.31,C.linen);
+  }
+  function desk(f,x,z,w,d=.47,color=C.sage,seat=true){
+    table(f,x,z,w,d,C.ash);
+    at(f,"detail",x+w*.38,.781,z+.055,.30,.024,.22,"#969b91");
+    at(f,"detail",x+w*.38,.801,z+.06,.30,.158,.015,C.smoke);
+    const xx=x+.10;
+    at(f,"detail",xx,.78,z+.12,.108,.015,.105,C.white);
+    at(f,"detail",xx+.05,.794,z+.17,.014,.29,.014,C.white);
+    at(f,"detail",xx+.05,1.07,z+.16,.119,.054,.09,C.white);
+    if(seat)chair(f,x+w*.47-.16,z+d+.08,"z-",color);
+  }
+  function sofa(f,x,z,w,d,col=C.linen,front="x"){
+    at(f,"furn",x,.075,z,w,.34,d,col,true);
+    if(front==="x"){
+      at(f,"furn",x,.35,z,.15,.49,d,col);
+      for(const zz of [z,z+d-.15])at(f,"furn",x+.13,.36,zz,w-.13,.23,.15,col);
+      for(let i=0;i<3;i++)at(f,"detail",x+.16,.42,z+.17+i*(d-.32)/3,w-.19,.069,(d-.34)/3,"#e7dcc5");
+    }else{
+      at(f,"furn",x,.35,z,w,.49,.15,col);
+      for(const xx of [x,x+w-.15])at(f,"furn",xx,.36,z+.13,.15,.23,d-.13,col);
+      for(let i=0;i<3;i++)at(f,"detail",x+.17+i*(w-.32)/3,.42,z+.16,(w-.34)/3,.069,d-.19,"#e7dcc5");
+    }
+  }
+  function wc(f,x,z,direction="+z"){
+    at(f,"furn",x,.012,z,.38,.33,.57,C.white,true);
+    at(f,"detail",x-.016,.34,z+.075,.412,.052,.40,C.white);
+    at(f,"detail",x+.075,.394,z+.145,.23,.009,.238,"#bfc6bf");
+    at(f,"furn",x-.012,.31,z+(direction==="+z"?0:.47),.404,.44,.116,C.ceramic);
+    at(f,"detail",x-.026,.60,z+.04,.016,.031,.055,C.smoke);
+  }
+  function glassBal(f,x1,x2,z){
+    at(f,"rail",x1,.019,z,x2-x1,.065,.045,C.smoke,true);
+    at(f,"rail",x1,1.02,z,x2-x1,.046,.045,C.smoke,true);
+    at(f,"glass",x1,.080,z+.015,x2-x1,.92,.016,C.glass,true);
+    for(let xx=x1;xx<x2+.02;xx+=(x2-x1)/3) at(f,"rail",xx,0,z-.005,.038,1.066,.055,C.smoke);
+  }
+
+  // Site, plinths and offset pedestrian/car approach.
+  box(0,"site", -7.0,-.32,-4.5,19,.18,17.5,C.ground);
+  box(0,"site", -7.0,-.143,9.04,19,.047,3.95,C.street);
+  box(0,"site", -7.0,-.095,8.73,19,.055,.31,"#bcb5ab");
+  box(0,"site", -.4,-.065,-.30,5.77,.077,9.03,"#c5beb0");
+  // The parking bay opens only south to this sloped driveway.
+  const driveLeft=.13, driveRight=3.055, driveHead=7.18, driveEnd=8.73, driveToe=.080;
+  const driveGrade=z=>driveToe+(lev[1]-driveToe)*(driveEnd-z)/(driveEnd-driveHead);
+  box(0,"site",driveLeft,.016,driveHead,driveRight-driveLeft,.054,driveEnd-driveHead,"#b5ada1");
+  quad(0,"site",[driveLeft,lev[1],driveHead],[driveLeft,driveToe,driveEnd],
+    [driveRight,driveToe,driveEnd],[driveRight,lev[1],driveHead],"#b5ada1");
+  for(const x of [driveLeft,driveRight])tri(0,"site",[x,.07,driveHead],[x,lev[1],driveHead],[x,driveToe,driveEnd],"#a7a098");
+  for(let i=1;i<=4;i++){
+    const z=driveHead+i*(driveEnd-driveHead)/5,Z=z+.015;
+    quad(0,"site",[driveLeft+.015,driveGrade(z)+.002,z],[driveLeft+.015,driveGrade(Z)+.002,Z],
+      [driveRight-.015,driveGrade(Z)+.002,Z],[driveRight-.015,driveGrade(z)+.002,z],"#a39b91");
+  }
+  box(0,"site",3.89,.03,7.20,1.06,.078,1.53,C.stone);
+  box(0,"site",3.89,.108,7.30,1.06,.060,.67,"#c4bcb0");
+  box(0,"site",3.89,.168,7.20,1.06,.058,.30,"#cfccc2");
+  box(0,"site",3.17,.04,7.21,.56,.23,1.33,C.stone,true);
+  box(0,"site",3.21,.264,7.25,.48,.019,1.25,C.soil);
+  for(let i=0;i<7;i++){
+    const k=.07+.025*(i%4);
+    box(0,"decor",3.24+(i%2)*.205,.28,7.32+i*.172,.19,k,.16,i%2?C.sage:C.green);
+  }
+  for(const x of [-.90,5.25]) {
+    box(0,"site",x,.00,.25,.28,.27,6.00,C.concrete,true);
+    box(0,"decor",x+.035,.265,.29,.21,.050,5.92,C.soil);
+    for(let i=0;i<11;i++)box(0,"decor",x+.045,.31,.37+i*.49,.18,.075+(i%3)*.045,.24,i%2?C.green:C.sage);
+  }
+
+  // Floor plates: no continuous slab across either rear shaft.
+  floor(1,0,0,W,D(1),C.concrete);
+  for(let f=2;f<=4;f++){
+    floor(f,0,0,1.42,D(f));
+    floor(f,1.42,1.52,1.43,D(f)-1.52);
+    floor(f,2.85,2.90,W-2.85,D(f)-2.90);
+    plankField(f,.13,1.53,1.28,D(f)-1.68);
+    plankField(f,1.425,1.53,1.42,D(f)-1.68);
+    plankField(f,2.855,2.907,1.97,D(f)-3.055);
+    if(f>=3)plankField(f,.13,.13,1.28,1.397);
+  }
+  // Outside shell. Front lower walls are cutaway-enabled.
+  for(let f=1;f<=4;f++){
+    const d=D(f), j=H(f);
+    at(f,"wall",0,0,0,W,j,E,C.wall,true);
+    sideWall(f,0,E,d-E,f===1?[.72,1.54,1.43,2.12]:f===2?[3.82,5.65,.92,2.22]:[1.45,3.75,.88,2.18]);
+    sideWall(f,W-E,E,d-E,f===1?[3.27,3.78,1.67,2.2]:f===2?[4.78,6.60,.99,2.22]:[3.65,5.09,.88,2.18]);
+    at(f,"band",-.045,-.19,d-.025,W+.09,.19,.10,C.concrete,false,true);
+    at(f,"band",-.052,-.185,0,.052,.185,d,C.concrete);
+    at(f,"band",W,-.185,0,.052,.185,d,C.concrete);
+    if(f===1){
+      at(f,"wall",0,0,d-E,.145,j,E,C.wall,true,true);
+      at(f,"wall",3.04,0,d-E,.87,j,E,C.stone,true,true);
+      at(f,"wall",4.83,0,d-E,.12,j,E,C.wall,true,true);
+      at(f,"wall",.14,2.27,d-E,2.90,j-2.27,E,C.wall,false,true);
+      at(f,"wall",3.91,2.23,d-E,.92,j-2.23,E,C.wall,false,true);
+      // Front-right entrance opening: its active leaf is supplied by doors.js.
+      at(f,"door",4.76,0,6.24,.052,2.18,.82,C.cedar,false,true);
+      at(f,"detail",4.74,1.01,6.32,.028,.018,.13,C.smoke,false,true);
+      for(let i=0;i<8;i++)at(f,"screen",3.11+i*.091,0,d+.008,.038,j,.064,i%3===0?C.cedar2:C.cedar,false,true);
+      frontPane(f,3.66,3.82,d+.002,1.26,1.98,false);
+    }else if(f===2){
+      // Three-part south glazing: full-height fixed center; separate hinged outer leaves.
+      for(const [a,b] of [[0,.28],[4.67,W]])at(f,"wall",a,0,d-E,b-a,j,E,C.wall,true,true);
+      at(f,"wall",.28,2.35,d-E,4.39,j-2.35,E,C.wall,false,true);
+      const zz=7.108, col="#344444";
+      for(const [x,w] of [[.28,.049],[1.197,.053],[3.674,.049],[4.628,.042]])
+        at(f,"frame",x,0,zz,w,2.35,.084,col,false,true);
+      at(f,"frame",.28,2.30,zz,4.39,.050,.084,col,false,true);
+      at(f,"frame",1.197,.014,zz,2.524,.047,.084,col,false,true);
+      at(f,"frame",.28,.007,zz,.923,.018,.084,col,false,true);
+      at(f,"frame",3.712,.007,zz,.958,.018,.084,col,false,true);
+      at(f,"glass",1.246,.058,zz+.017,2.429,2.245,.018,"#72a9b3",true,true);
+      // Light aluminum reveal makes the glazing legible in exterior and walk views.
+      for(const x of [1.245,3.669])at(f,"frame",x,.058,zz+.042,.008,2.245,.016,"#8a9b93",false,true);
+      at(f,"frame",1.25,.056,zz+.042,2.420,.010,.016,"#8a9b93",false,true);
+      at(f,"frame",1.25,2.286,zz+.042,2.420,.010,.016,"#8a9b93",false,true);
+      for(let i=0;i<4;i++){
+        at(f,"screen",.095+i*.054,0,d+.018,.035,j,.072,C.cedar,false,true);
+        at(f,"screen",4.68+i*.054,0,d+.018,.035,j,.072,C.cedar,false,true);
+      }
+    } else{
+      for(const [a,b] of [[0,.36],[2.22,2.69],[4.58,W]])at(f,"wall",a,0,d-E,b-a,j,E,C.wall,true,true);
+      for(const [a,b] of [[.36,2.22],[2.69,4.58]]){
+        at(f,"wall",a,0,d-E,b-a,.61,E,C.wall,true,true);
+        at(f,"wall",a,2.19,d-E,b-a,j-2.19,E,C.wall,false,true);
+        frontPane(f,a,b,d-.091,.61,2.19,false);
+      }
+      for(let i=0;i<5;i++)at(f,"screen",2.26+i*.079,0,d+.003,.043,j,.076,C.cedar,false,true);
+    }
+  }
+
+  // 1F: wet rooms, independent garage and open-entry route.
+  tiles(1,.14,.14,1.24,1.96,.27,"#949b94");
+  tiles(1,.14,2.17,1.37,1.55,.28);
+  tiles(1,3.94,4.61,.86,2.43,.29);
+  tiles(1,3.94,3.00,.86,1.40,.26,"#a8aaa1");
+  at(1,"finish",.14,.003,3.88,2.88,.012,3.17,"#a8a29a");
+  for(let i=0;i<11;i++)at(1,"finish",.15,.012,4.07+i*.28,2.85,.003,.013,"#b5ada4");
+  at(1,"finish",1.53,.004,1.56,1.31,.012,2.28,C.ash);
+  at(1,"finish",3.02,.004,2.93,1.82,.015,1.68,C.ash);
+  wz(1,1.40,.12,2.14); wx(1,2.12,.12,.57); wx(1,2.12,1.29,1.51); beam(1,.57,2.12,.72,.10);
+  wz(1,1.52,2.15,2.67);wz(1,1.52,3.43,3.83);beam(1,1.52,2.67,.10,.76);
+  // The garage rear and east partitions are closed walls, not doorways.
+  wx(1,3.78,.112,3.14,C.stone);
+  wz(1,3.04,3.78,7.16,C.stone);
+  // Right-hand WC has door on its west side; foyer path x≈3.4.
+  wx(1,2.94,3.97,4.83);wz(1,3.91,2.94,3.40);wz(1,3.91,4.13,4.45);beam(1,3.91,3.40,.10,.73);
+  wx(1,4.44,3.92,4.83);
+  wc(1,4.20,3.09);
+  cabinet(1,4.34,4.13,.42,.23,.76,C.ash,C.white,"z",1);
+  sink(1,4.42,4.17,.25,.145,.75);
+  // Where a swing door is drawn, its leaf lies parallel against a wall.
+  at(1,"door",.565,0,1.40,.036,2.02,.72,C.ash);
+  at(1,"door",1.57,0,2.67,.69,2.03,.034,C.ash);
+  at(1,"door",3.97,0,3.39,.68,2.03,.034,C.ash);
+  // Tub surround, basin and stacked/side laundry joinery.
+  at(1,"furn",.165,.015,.182,1.155,.54,.76,C.white,true);
+  at(1,"detail",.225,.554,.232,1.030,.017,.64,"#9eb2ad");
+  at(1,"detail",.208,.572,.205,1.070,.021,.046,C.white);
+  at(1,"detail",.208,.572,.87,1.070,.021,.045,C.white);
+  at(1,"detail",1.306,.540,.335,.024,.57,.050,C.smoke);
+  at(1,"detail",1.293,1.099,.335,.035,.075,.128,C.smoke);
+  at(1,"glass",1.333,.012,.98,.020,1.76,.32,C.glass);
+  at(1,"detail",.226,.020,1.46,.10,.012,.10,"#6c726d");
+  cabinet(1,.145,2.29,.50,.50,.82,C.ash,C.white,"x",1);
+  sink(1,.24,2.35,.33,.34,.82);
+  at(1,"glass",.147,1.08,2.28,.012,.60,.51,"#b6ceca");
+  at(1,"furn",.15,.009,3.00,.58,.86,.62,C.white,true);
+  at(1,"detail",.731,.22,3.13,.024,.43,.36,C.smoke);
+  at(1,"detail",.754,.28,3.18,.012,.32,.265,"#687a7c");
+  at(1,"detail",.735,.75,3.08,.021,.046,.47,C.ceramic);
+  for(let j=0;j<2;j++)at(1,"furn",.145,1.15+j*.38,2.98,.50,.038,.64,C.ash);
+  closet(1,4.49,4.59,.32,1.24,2.18,C.ash,"x");
+  cabinet(1,3.145,4.05,.28,.70,1.07,C.cedar,C.ash,"z",1);
+  at(1,"furn",4.49,.028,5.95,.32,.43,.64,C.ash,true);
+  framedArt(1,3.155,6.30,.49,1.43,C.clay);
+  at(1,"decor",4.38,.019,6.65,.39,.009,.36,C.sand);
+  tag(1,.78,1.35,"浴室 1216"); tag(1,.86,3.13,"洗面・洗濯"); tag(1,1.62,5.99,"車庫");
+  tag(1,4.31,6.49,"玄関"); tag(1,4.40,3.86,"トイレ"); tag(1,4.00,5.25,"収納");
+
+  // The south projection of 2F has its own full-width lean-to roof at the 3F setback.
+  // This is distinct from the walkable balcony below and appears in both main roof options.
+  {
+    const f=3, x0=-.160,x1=W+.160,z0=5.790,z1=7.510;
+    const yr=lev[3]+.220, slope=.29, grade=z=>yr-slope*(z-z0), yf=grade(z1), t=.093;
+    const skin="#555a55", seam="#777c72", fascia="#3a4240";
+    quad(f,"roof",[x0,yr,z0],[x0,yf,z1],[x1,yf,z1],[x1,yr,z0],skin);
+    quad(f,"roof",[x0,yr-t,z0],[x1,yr-t,z0],[x1,yf-t,z1],[x0,yf-t,z1],"#62635a");
+    quad(f,"roof",[x0,yf-t,z1],[x1,yf-t,z1],[x1,yf,z1],[x0,yf,z1],fascia);
+    quad(f,"roof",[x0,yr-t,z0],[x0,yf-t,z1],[x0,yf,z1],[x0,yr,z0],fascia);
+    quad(f,"roof",[x1,yr-t,z0],[x1,yr,z0],[x1,yf,z1],[x1,yf-t,z1],fascia);
+    for(let x=x0+.115;x<x1-.04;x+=.331){
+      quad(f,"roof",[x,yr+.010,z0+.012],[x,yf+.014,z1-.014],
+        [x+.014,yf+.014,z1-.014],[x+.014,yr+.010,z0+.012],seam);
+      quad(f,"roof",[x,yr-.003,z0+.012],[x,yf+.002,z1-.014],
+        [x,yf+.014,z1-.014],[x,yr+.010,z0+.012],fascia);
+    }
+    box(f,"roof",x0,yf-.118,z1-.025,x1-x0,.098,.048,fascia);
+    box(f,"roof",-.015,yr-.060,z0-.025,W+.030,.091,.051,fascia);
+    const wallTop=lev[3]-.20, sideStart=5.844, sideEnd=Math.min(7.2,z0+(yr-t-wallTop)/slope);
+    for(const x of [0,W]) if(sideEnd>sideStart)
+      tri(f,"roof",[x,wallTop,sideStart],[x,grade(sideStart)-t,sideStart],[x,wallTop,sideEnd],C.wall);
+  }
+
+  // The second-floor balcony belongs to every LDK plan.
+  floor(2,.19,7.20,4.55,.68,C.concrete,.15);
+  for(let i=0;i<23;i++)at(2,"finish",.202+i*.196,-.005,7.229,.183,.008,.61,"#a9a29a");
+  glassBal(2,.20,4.72,7.84);
+  for(const xx of [.19,4.70]){
+    at(2,"rail",xx,.02,7.23,.035,1.046,.64,C.smoke,true);
+    at(2,"glass",xx+.007,.08,7.24,.015,.92,.60,C.glass,true);
+  }
+  tag(2,2.49,7.60,"バルコニー");
+
+  function media(x,z,d,wallX=true) {
+    if(wallX){
+      cabinet(2,x,z,.34,d,.37,C.ash,C.ash,"x",3);
+      at(2,"furn",x+.265,.76,z+.12,.048,.65,d-.24,C.black);
+      at(2,"detail",x+.251,.782,z+.14,.014,.606,d-.28,"#4a5550");
+    }
+  }
+  function fridge(x,z){
+    at(2,"furn",x,.004,z,.60,1.79,.66,"#979e97",true);
+    at(2,"detail",x-.011,1.15,z,.016,.012,.66,C.smoke);
+    at(2,"detail",x-.030,1.24,z+.068,.021,.25,.027,C.smoke);
+    at(2,"detail",x-.030,.76,z+.068,.021,.21,.027,C.smoke);
+  }
+  if(plan===3){
+    // Plan ④: rear bank, a real 0.88m opening in the transverse wall.
+    tiles(2,.14,.13,1.25,1.36,.24);
+    wx(2,1.57,.13,.32);wx(2,1.57,1.12,1.43);beam(2,.32,1.57,.80,.10);
+    wz(2,1.34,.13,1.58);
+    wc(2,.37,.22); cabinet(2,.87,.18,.40,.30,.74,C.ash,C.white,"z",1);sink(2,.93,.21,.28,.185,.73);
+    wx(2,3.39,.13,2.19); wx(2,3.39,3.09,4.82);beam(2,2.19,3.39,.90,.10);
+    at(2,"door",2.185,0,2.43,.04,2.03,.81,C.ash);
+    cabinet(2,4.19,3.51,.62,1.53,.89,C.cedar,C.white,"x",4);
+    cabinet(2,3.42,3.51,.69,1.51,.89,C.cedar,C.white,"x",4);
+    cabinet(2,4.11,3.51,.12,.62,.89,C.cedar,C.white,"x",1);
+    sink(2,3.52,3.67,.47,.41,.89);burners(2,3.52,4.53,.47,.39,.89);
+    dining(2,.67,3.73,.79,1.31,4);
+    at(2,"decor",2.65,.009,5.40,1.58,.010,1.43,"#c5b39f");
+    sofa(2,2.46,5.39,.78,1.60,C.linen,"x");
+    media(4.47,5.09,1.03);
+    table(2,3.50,5.78,.47,.59);
+    // Low coffee table instead of standard-height dining/general table.
+    const q=parts.splice(parts.length-5,5);
+    for(const a of q)box(a.f,a.k,a.x,y(2)+(a.y-y(2))*.55,a.z,a.w,a.h*.55,a.d,a.c,a.solid);
+    plant(2,1.50,6.62,.21,.83);
+    tag(2,.88,1.17,"トイレ");tag(2,2.78,2.68,"ホール");tag(2,3.81,4.35,"ペニンシュラ");
+    tag(2,.99,4.48,"ダイニング",.85); tag(2,3.77,6.65,"リビング");
+  }else{
+    // Common 2F service core. Under-stair WC begins at the clear landing edge.
+    tiles(2,4.01,3.43,.80,.96,.26);
+    wx(2,3.34,3.93,4.83); wz(2,3.93,3.34,3.57); wz(2,3.93,4.32,4.43);wx(2,4.43,3.93,4.83);beam(2,3.93,3.57,.10,.75);
+    wc(2,4.21,3.77,"-z");
+    tag(2,4.37,3.51,"トイレ",.03);
+    // Rear WCL only reached from hall; preserves passage in front of the shaft.
+    floor(2,.13,.13,1.28,1.42,C.oak);plankField(2,.13,.13,1.28,1.42);
+    wx(2,1.58,.13,.33);wx(2,1.58,1.11,1.43);beam(2,.33,1.58,.78,.10);
+    closet(2,.13,.16,1.13,.40,2.10,C.ash,"z");
+    tag(2,.75,1.17,"WCL");
+    if(plan===0){
+      cabinet(2,.15,2.49,.42,1.67,.61,C.ash,C.ash,"x",4);
+      at(2,"furn",.14,.753,2.32,.57,.043,1.92,C.ash,true);
+      books(2,.19,2.72,.37,.80,"x");
+      chair(2,.67,3.40,"x-",C.sage);
+      framedArt(2,.134,3.52,.43,1.41,C.clay);
+      dining(2,.87,4.85,.78,1.48,4);
+      cabinet(2,2.81,4.70,.78,2.04,.89,C.cedar,C.white,"x",4);
+      sink(2,2.97,4.84,.45,.44,.89);
+      burners(2,2.99,6.01,.44,.48,.89);
+      fridge(4.22,4.56);
+      cabinet(2,4.28,5.26,.52,.86,.91,C.cedar,C.white,"x",4);
+      cabinet(2,4.45,5.33,.37,.78,.54,C.ash,C.ash,"x",4,1.39);
+      tag(2,.52,2.83,"デスク",.825); tag(2,1.23,5.49,"ダイニング",.85);
+      tag(2,3.28,5.56,"アイランド",.96);
+      plant(2,1.53,6.69,.25,.83);
+    }else{
+      // The rear-left plan area is shared by the two distinct kitchen silhouettes.
+      if(plan===1){
+        cabinet(2,.15,2.28,.59,1.64,.89,C.cedar,C.white,"x",4);
+        cabinet(2,.75,2.28,1.35,.59,.89,C.cedar,C.white,"z",3);
+        burners(2,.24,3.00,.40,.51,.89);
+        sink(2,1.18,2.42,.60,.34,.89);
+      }else{
+        cabinet(2,.15,2.29,2.14,.62,.89,C.cedar,C.white,"z",5);
+        burners(2,.32,2.40,.61,.40,.89);sink(2,1.43,2.42,.61,.35,.89);
+      }
+      cabinet(2,.14,4.07,.37,.94,.46,C.ash,C.ash,"x",2);
+      dining(2,.69,4.82,.76,1.45,4);
+      at(2,"decor",2.62,.009,5.06,1.67, .009,1.72,"#c5b39f");
+      sofa(2,2.57,5.01,.76,1.73,C.linen,"x");
+      media(4.47,5.07,1.06);
+      plant(2,1.49,6.65,.22,.73);
+      tag(2,1.78,2.92,plan===1?"L型キッチン":"I型キッチン");tag(2,1.02,5.47,"ダイニング",.85);
+      tag(2,3.81,6.70,"リビング");
+    }
+  }
+
+  // 3F: consecutively reachable doorway openings from a cross hall.
+  wx(3,2.85,.13,1.46);wx(3,2.85,2.27,2.85);beam(3,1.46,2.85,.81,.10);
+  wz(3,2.75,1.52,2.85);
+  wx(3,3.54,.13,1.52);wx(3,3.54,2.33,2.87);wx(3,3.54,3.63,4.83);
+  beam(3,1.52,3.54,.81,.10);beam(3,2.87,3.54,.76,.10);
+  wz(3,2.45,3.62,5.73);
+  at(3,"door",1.445,0,2.14,.039,2.01,.70,C.ash);
+  at(3,"door",1.499,0,3.58,.039,2.01,.73,C.ash);
+  at(3,"door",2.852,0,3.59,.039,2.01,.72,C.ash);
+  // Rear-left room's entrance remains clear of the bed edge.
+  bed(3,.18,.20,.86,1.93,C.sage);
+  desk(3,1.53,1.59,1.16,.45,C.sage,false);
+  chair(3,2.34,2.11,"z-",C.sage);
+  closet(3,.17,2.20,1.17,.44,1.94,C.ash);
+  framedArt(3,.135,1.20,.37,1.43,C.sage);
+  bed(3,.18,3.73,.86,1.92,C.blue,true);
+  desk(3,1.28,5.11,1.03,.44,C.blue,false);
+  chair(3,1.61,4.64,"z+",C.blue);
+  closet(3,2.00,3.82,.44,.72,1.95,C.ash,"x");
+  bed(3,3.93,3.76,.86,1.92,C.clay,true);
+  desk(3,2.59,5.10,1.11,.45,C.clay,false);
+  chair(3,3.03,4.62,"z+",C.clay);
+  closet(3,2.56,3.82,.42,.73,1.95,C.ash,"z");
+  tag(3,1.40,2.56,"子ども室 A");tag(3,1.29,4.53,"子ども室 B");tag(3,3.68,4.45,"子ども室 C");
+
+  // 4F: rear-left study and continuous primary bedroom with dressing wall.
+  wx(4,2.76,.13,1.42);wx(4,2.76,2.22,2.85);beam(4,1.42,2.76,.80,.10);
+  wz(4,2.75,1.52,2.76);
+  at(4,"door",1.405,0,2.044,.036,2.02,.71,C.ash);
+  desk(4,.17,.17,1.12,.50,C.sage);
+  cabinet(4,.15,1.35,.45,1.20,1.02,C.ash,C.ash,"x",3);
+  books(4,.23,1.53,.43,1.06,"x");
+  cabinet(4,1.54,1.58,1.09,.39,.46,C.ash,C.ash,"z",2);
+  framedArt(4,.139,1.52,.44,1.54,C.clay);
+  wx(4,3.24,.13,1.26);wx(4,3.24,2.19,4.82);beam(4,1.26,3.24,.93,.10);
+  at(4,"door",1.24,0,3.36,.040,2.02,.80,C.ash);
+  closet(4,.15,3.58,.55,1.88,2.16,C.ash,"x");
+  closet(4,4.27,3.54,.54,.81,2.13,C.ash,"x");
+  at(4,"decor",1.41,.007,3.73,2.61,.010,1.81,"#c4b2a4");
+  bed(4,2.05,3.73,1.58,1.98,"#8d9c8c",true);
+  cabinet(4,1.60,5.29,.36,.33,.43,C.ash,C.ash,"z",1);
+  cabinet(4,3.70,5.29,.36,.33,.43,C.ash,C.ash,"z",1);
+  at(4,"detail",3.79,.46,5.38,.045,.18,.043,C.smoke);
+  at(4,"detail",3.75,.64,5.34,.13,.11,.13,C.white);
+  plant(4,.89,5.12,.20,.65);
+  tag(4,1.40,2.44,"書斎"); tag(4,3.92,4.60,"主寝室");
+
+  if(!roof){
+    // Main standing-seam gable: transverse ridge and exactly 3:10 pitch.
+    const f=5, z0=-.18,z1=6.03,mid=2.925,ridge=13.85;
+    const yroof=z=>ridge-.30*Math.abs(z-mid);
+    const x0=-.22,x1=W+.22;
+    const sections=[[z0,mid],[mid,z1]];
+    for(const [a,b] of sections){
+      const aa=yroof(a)-.006,bb=yroof(b)-.006;
+      quad(f,"roof",[x0,aa,a],[x1,aa,a],[x1,bb,b],[x0,bb,b],C.roof);
+      quad(f,"roof",[x0,aa-.11,a],[x1,aa-.11,a],[x1,bb-.11,b],[x0,bb-.11,b],"#64645a");
+      quad(f,"roof",[x0,aa-.11,a],[x0,aa,a],[x0,bb,b],[x0,bb-.11,b],"#535953");
+      quad(f,"roof",[x1,aa-.11,a],[x1,aa,a],[x1,bb,b],[x1,bb-.11,b],"#535953");
+      for(let x=-.11;x<x1-.04;x+=.40)
+        quad(f,"roof",[x,aa+.006,a],[x+.013,aa+.006,a],[x+.013,bb+.006,b],[x,bb+.006,b],"#666b65");
+    }
+    for(const z of [z0,z1]) box(f,"roof",x0,yroof(z)-.13,z-.016,x1-x0,.135,.032,C.smoke);
+    box(f,"roof",x0,ridge-.056,mid-.028,x1-x0,.056,.056,C.smoke);
+    for(const zz of [0,5.85])
+      box(f,"roof",0,lev[5]-.20,zz===0?0:5.73,W,yroof(zz)-lev[5]+.13,.12,C.wall);
+    for(const xx of [0,4.95]) for(const [a,b] of [[0,mid],[mid,5.85]]){
+      quad(f,"roof",[xx,lev[5]-.20,a],[xx,lev[5]-.20,b],[xx,yroof(b)-.07,b],[xx,yroof(a)-.07,a],C.wall);
+    }
+  }else{
+    // L-shaped open deck, rear-right stair enclosure with south exit.
+    const f=5, y5=lev[5], x0=2.85, xp=4.95, z0=0, zp=2.98, max=14.93;
+    // Pitched across x, high over the upper/right stair flight and terrace doorway.
+    const xa=x0-.14,xb=xp+.14,za=-.12,zb=zp+.14;
+    const q=x=>max-.40*(xb-x);
+    floor(f,0,0,x0,5.85,C.concrete);
+    floor(f,x0,zp,xp-x0,5.85-zp,C.concrete);
+    floor(f,x0,2.90,xp-x0,.08,C.concrete);
+    for(const [x,z,w,d] of [[.14,.14,2.68,5.56],[2.84,3.02,1.98,2.68]]) {
+      for(let i=0;i<Math.ceil(w/.142);i++) {
+        const a=x+i*.142;
+        at(f,"finish",a,.004,z,Math.min(.136,x+w-a),.018,d,i%3===0?"#a77455":"#b38363");
+      }
+    }
+    for(const [x,z,w,d] of [[0,0,.13,5.85],[0,0,2.85,.13],[0,5.70,4.95,.15],[4.82,2.96,.13,2.89]]){
+      at(f,"rail",x,0,z,w,1.05,d,C.wall,true);
+      at(f,"rail",x-.013,1.05,z-.012,w+.026,.057,d+.024,C.smoke,true);
+    }
+    const a=3.94,b=4.82;
+    for(const [left,right,z] of [[x0,xp,0],[x0,a,zp-.03],[b,xp,zp-.03]]){
+      const low=q(left)-.13, high=q(right)-.13;
+      box(f,"wall",left,y5,z,right-left,low-y5,.13,C.wall,true);
+      tri(f,"wall",[left,low,z],[right,low,z],[right,high,z],C.wall);
+      tri(f,"wall",[left,low,z+.13],[right,low,z+.13],[right,high,z+.13],C.inner);
+    }
+    for(const x of [x0,xp-.13])
+      at(f,"wall",x,0,.13,.13,q(x)-y5-.13,zp-.11,C.wall,true);
+    quad(f,"wall",[a,q(a)-.114,zp],[b,q(b)-.114,zp],[b,q(b)-.10,zp],[a,q(a)-.10,zp],C.wall);
+    at(f,"door",3.905,0,zp+.09,.043,Math.min(2.00,q(a)-y5-.30),.70,C.cedar);
+    const ya=q(xa)-.004,yb=q(xb)-.004;
+    quad(f,"roof",[xa,ya,za],[xb,yb,za],[xb,yb,zb],[xa,ya,zb],C.roof);
+    for(const z of [za,zb])quad(f,"roof",[xa,ya-.13,z],[xa,ya,z],[xb,yb,z],[xb,yb-.13,z],C.smoke);
+    quad(f,"roof",[xa,ya-.13,za],[xa,ya-.13,zb],[xa,ya,zb],[xa,ya,za],C.smoke);
+    quad(f,"roof",[xb,yb-.13,za],[xb,yb-.13,zb],[xb,yb,zb],[xb,yb,za],C.smoke);
+    for(let z=za+.10;z<zb-.01;z+=.29)
+      quad(f,"roof",[xa,ya+.004,z],[xb,yb+.004,z],[xb,yb+.004,z+.012],[xa,ya+.004,z+.012],"#626962");
+    cabinet(f,.21,1.67,.43,1.75,.44,C.cedar,C.ash,"x",3);
+    for(const [xx,zz] of [[.23,.26],[.50,.27],[.24,4.82],[4.46,5.14]])plant(f,xx,zz,.24,.71);
+    table(f,1.45,4.07,.73,.63,C.ash);
+    chair(f,1.58,3.60,"z+",C.sage);chair(f,1.59,4.80,"z-",C.sage);
+    tag(f,1.32,2.12,"屋上テラス");tag(f,3.92,4.18,"屋上デッキ");
+  }
+  return {parts,labels};
+};
+
+/* B1: schematic comparison only. East, under the rear folding stair. */
+function extendCellar(m,lev){
+ const f=-1,y=lev[f],rise=lev[1]-y,h=2.10,wall='#b6a592',walnut='#76513a',edge='#b38457';
+ // The upper part of the conceptual room is shown only while reviewing the cellar.
+ // Its walking headroom is illustrative and may project into the upper storey in section.
+ function part(x,dy,z,w,hh,d,c,k='furn',solid=false,cut=false){
+  const b={x,y:y+dy,z,w,h:hh,d,c,k,f,solid,cut};
+  if(['stair','rail'].includes(k)||dy+hh<=rise+.004){m.parts.push(b);return}
+  const lower=Math.max(0,rise-dy);
+  if(lower>.002)m.parts.push({...b,h:lower});
+  m.parts.push({...b,y:b.y+lower,h:hh-lower,cellarInteriorOnly:true});
+ }
+ // Keep a real cut in the model for the projected stair run. Retain cover patches over the
+ // rest of the cellar footprint for upper-floor/exterior views, but not for interior review.
+ const boxes=m.parts.splice(0);
+ for(const b of boxes){
+  if((b.f!==0||b.k!=='site')&&(b.f!==1||!['floor','finish'].includes(b.k))||b.tri||b.x>=4.89||b.x+b.w<=2.87||b.z>=2.91||b.z+b.d<=.06){m.parts.push(b);continue}
+  const x0=Math.max(b.x,2.87),x1=Math.min(b.x+b.w,4.89),z0=Math.max(b.z,.06),z1=Math.min(b.z+b.d,2.91);
+  const band=(x,z,w,d,cover=false)=>{if(w>.002&&d>.002)m.parts.push(cover?{...b,x,z,w,d,cellarCover:true}:{...b,x,z,w,d})};
+  band(b.x,b.z,x0-b.x,b.d);band(x1,b.z,b.x+b.w-x1,b.d);band(x0,b.z,x1-x0,z0-b.z);band(x0,z1,x1-x0,b.z+b.d-z1);
+  const shaftX=Math.min(x1,Math.max(x0,3.98)),shaftZ=Math.min(z1,Math.max(z0,.91));
+  band(x0,z0,shaftX-x0,z1-z0,true);
+  band(shaftX,z0,x1-shaftX,shaftZ-z0,true);
+ }
+ part(2.85,-.16,0,2.10,.16,2.91,'#a59178','floor');part(2.85,0,.02,2.10,h,.085,wall,'wall',true);part(2.85,0,.08,.09,h,2.82,wall,'wall',true);part(4.86,0,.08,.09,h,2.82,wall,'wall',true,true);
+ part(2.94,0,2.80,1.04,h,.105,wall,'wall',true,true);part(3.91,0,1.14,.07,h,1.67,'#a99c87','wall',true,true);part(3.91,0,.08,.07,h,.18,wall,'wall',true);part(3.91,1.96,.26,.07,.14,.88,wall,'wall');
+ // Ceiling is stepped out above the stair; the drawing does not set the clear height or section.
+ part(2.86,h,0,1.10,.07,2.89,'#d3c3a8','ceiling');part(3.96,h,.01,.93,.08,.74,'#d0bd9e','ceiling');
+ const steps=rise<1.2?6:9;
+ for(let i=0;i<steps;i++){let dz=(2.83-1.0)/steps,zh=1.0+i*dz,top=(i+1)*rise/steps;part(3.99,0,zh,.86,top,dz+.002,'#8c8174','stair');part(3.99,top+.001,zh,.86,.018,.043,'#c5ac81','detail');
+  if(i%Math.max(2,steps/3)===0){part(4.80,top,zh+.08,.027,.74,.026,walnut,'rail')}part(4.79,top+.735,zh,.054,.038,dz+.02,edge,'rail')}
+ // Walnut racks with end-on horizontal bottles and pale foil neck rings. Keep the central aisle clear.
+ const greens=['#384739','#526044','#5a483a','#405340','#5e493e'];
+ for(let [z,L] of [[.39,.93],[1.43,1.06]]){
+  part(2.945,.05,z,.31,1.50,.048,walnut,'furn',true);part(2.945,.05,z+L-.045,.31,1.50,.045,walnut,'furn',true);part(2.946,.05,z,.032,1.49,L,'#5b4235');
+  for(let row=0;row<4;row++){let ht=.15+row*.337;part(2.94,ht,z,.335,.041,L,edge,'furn',true);part(2.94,ht+.261,z+.052,.275,.022,L-.1,'#70503b','detail');
+   for(let j=0;j<5;j++){let zz=z+.085+j*(L-.19)/5; if((row+j)%7===6)continue;part(2.981,ht+.047,zz,.196,.083,.084,greens[(row+j)%5],'furn');part(3.167,ht+.067,zz+.022,.074,.044,.043,greens[(j+2)%5],'detail');part(3.234,ht+.069,zz+.023,.030,.041,.040,(j+row)%3?'#a87853':'#dbc99f','detail')}}
+ }
+ for(let j=0;j<5;j++)part(3.04+j*.16,.06,.112,.12,.26,.15,greens[j],'furn',true);
+ // Backlit timber fascia and brass strips indicate the storage wall at eye level.
+ part(2.963,1.61,.29,.057,.18,2.31,walnut);part(3.019,1.606,.32,.017,.028,2.23,'#f4cf82','detail');
+ for(let i=0;i<6;i++)part(2.95,.006,.12+i*.46,1.92,.006,.012,'#8e7d69','detail');
+ m.labels.push({x:3.18,y:y+1.29,z:1.53,f,t:'ワインラック'},{x:4.36,y:y+.70,z:1.85,f,t:'1Fへの階段'},{x:4.21,y:lev[1]+.38,z:2.61,f:1,t:'半地下へ ↓'});
+ return m}
+
+/* Interactive door leaves. Angles are measured in the horizontal x–z plane. */
+window.HomeDoors=(()=>{
+  const P=Math.PI/2, EDGE=.043, OAK="#bd976e", CEDAR="#a77855", METAL="#404641", TINT="#a8c8c8", BRASS="#83634c";
+  let active=[],states=new Map(),cache={},revision=0,lastStamp=0;
+  const unit=(x,y)=>Math.hypot(x,y)||1;
+  const smooth=t=>t*t*(3-2*t);
+  function dirty(){revision++;cache={};}
+  function definition(id,name,f,x,z,dx,dz,h,options={}){
+    return {id,name,f,x,z,dx,dz,h,angle:P,thickness:EDGE,color:OAK,open:true,...options};
+  }
+  function build(model,{roof=0,plan=0,lev=[],extraDoors=[]}={}){
+    const specs=[
+      definition("1f-entry","玄関ドア",1,4.815,7.149,-.891,0,2.17,{angle:-P,color:CEDAR,cut:true}),
+      definition("1f-bath","浴室のドア",1,.587,2.167,.682,0,2.015,{angle:-P,open:false}),
+      definition("1f-laundry","洗面室のドア",1,1.572,2.690,0,.708,2.015,{angle:-P}),
+      definition("1f-wc","1Fトイレの引き戸",1,3.956,3.419,0,.693,2.015,{slide:[0,.701]}),
+      definition("3f-room-a","子ども室Aのドア",3,1.477,2.900,.775,0,2.015,{angle:-P}),
+      definition("3f-room-b","子ども室Bのドア",3,1.538,3.587,.773,0,2.015),
+      definition("3f-room-c","子ども室Cのドア",3,3.611,3.588,-.724,0,2.015,{angle:-P}),
+      definition("4f-study","書斎のドア",4,1.438,2.810,.764,0,2.015,{angle:-P}),
+      definition("4f-bedroom","主寝室のドア",4,1.278,3.293,.893,0,2.015),
+      // South elevation: a broad fixed center with separate outward-opening glass leaves.
+      // Limit the illustrative angle at the shallow balcony rail.
+      definition("2f-balcony-left","バルコニー左のガラス扉",2,.331,7.146,.865,0,2.286,{glazed:true,cut:true,open:false,angle:.84}),
+      definition("2f-balcony-right","バルコニー右のガラス扉",2,4.623,7.146,-.904,0,2.286,{glazed:true,cut:true,open:false,angle:-.84})
+    ];
+    if(plan===3)specs.push(
+      definition("2f-hall","ホールとLDKのドア",2,2.211,3.438,.858,0,2.015),
+      definition("2f-wc-plan4","2Fトイレのドア",2,1.101,1.615,-.763,0,2.015)
+    );else specs.push(
+      definition("2f-wcl","WCLのドア",2,.347,1.627,.745,0,2.015,{angle:-P}),
+      definition("2f-wc","2Fトイレの引き戸",2,3.979,3.588,0,.713,2.015,{slide:[0,.721]})
+    );
+    if(roof)specs.push(definition("rf-access","ルーフテラスのドア",5,3.961,3.015,.84,0,1.81,{color:CEDAR}));
+    for(const extra of extraDoors) {
+      const i=specs.findIndex(a=>a.id===extra.id);
+      if(i>=0)specs.splice(i,1);
+      specs.push(extra);
+    }
+    active=specs.filter(d=>Number.isFinite(d.y??lev[d.f])).map(spec=>{
+      const d={angle:P,thickness:EDGE,color:OAK,open:true,...spec,y:spec.y??lev[spec.f]};
+      let state=states.get(d.id);
+      if(!state){state={p:d.open?1:0,target:d.open?1:0};states.set(d.id,state);}
+      return {...d,state};
+    });
+    // Legacy open rectangles were illustrative, not interacting objects. Replace them.
+    model.parts=model.parts.filter(b=>!(b.k==="door"&&!b.doorId));
+    dirty();
+    return model;
+  }
+  function pose(d,p,o=d){
+    const t=smooth(p), ang=d.slide?0:(o.angle??d.angle)*t, c=Math.cos(ang),s=Math.sin(ang);
+    const dx=o.dx*c-o.dz*s,dz=o.dx*s+o.dz*c,len=unit(dx,dz);
+    return {x:o.x+(d.slide?.[0]||0)*t,z:o.z+(d.slide?.[1]||0)*t,ux:dx/len,uz:dz/len,len};
+  }
+  function poses(d,p){return d.pieces?d.pieces.map(o=>pose(d,p,o)):[pose(d,p)];}
+  function nearSegment(q,x,z){const dx=x-q.x,dz=z-q.z;return [dx*q.ux+dz*q.uz,-dx*q.uz+dz*q.ux];}
+  function intersects(d,p,x,z,r=.135){
+    return poses(d,p).some(q=>{
+      const [u,v]=nearSegment(q,x,z);
+      return Math.hypot(Math.max(0,-u,u-q.len),Math.max(0,Math.abs(v)-d.thickness/2))<r;
+    });
+  }
+  function contact(d,player,p){
+    if(!player||player.f!==d.f||!Number.isFinite(player.x)||!Number.isFinite(player.z))return false;
+    return intersects(d,p,player.x,player.z,player.r??.145);
+  }
+  function sweep(d,a,b,player){
+    const n=Math.max(2,Math.ceil(Math.abs(b-a)*45));
+    for(let i=1;i<=n;i++)if(contact(d,player,a+(b-a)*i/n))return true;
+    return false;
+  }
+  function nearest(x,z,f,r=1.25){
+    let best=null,dist=r;
+    for(const d of active)if(d.f===f){
+      // Distance to the complete opening, weighted toward the latch/shared center.
+      const center=d.focus||[d.x+d.dx*.75,d.z+d.dz*.75];
+      const dd=Math.hypot(center[0]-x,center[1]-z);
+      if(dd<dist){
+        const open=d.state.target>=.5;
+        best={id:d.id,name:d.name,f:d.f,open,target:d.state.target,progress:d.state.p,distance:dd,
+          x:center[0],z:center[1],label:d.name+(open?"を閉める":"を開ける")};
+        dist=dd;
+      }
+    }
+    return best;
+  }
+  function toggle(id,player){
+    const d=active.find(d=>d.id===id);
+    if(!d)return {ok:false,message:"操作できる扉がありません"};
+    const target=d.state.target>=.5?0:1;
+    if(sweep(d,d.state.p,target,player))return {ok:false,message:"扉が当たらない位置へ少し移動してください"};
+    d.state.target=target;
+    return {ok:true,open:!!target,message:d.name+(target?"を開けます":"を閉めます")};
+  }
+  function step(dt,player){
+    if(!Number.isFinite(dt)||dt<=0)return false;
+    lastStamp+=Math.min(dt,.08);
+    // Limit geometry uploads to ≈30 frames/s even on high-refresh displays.
+    if(lastStamp<.030)return false;
+    const elapsed=lastStamp;lastStamp=0;
+    let changed=false;
+    for(const d of active){
+      const state=d.state, delta=state.target-state.p;
+      if(Math.abs(delta)<=.00001)continue;
+      const next=state.p+Math.sign(delta)*Math.min(Math.abs(delta),elapsed/(d.slide ? .50 : .57));
+      if(sweep(d,state.p,next,player)){
+        state.target=state.p>=.5?1:0;
+        if(sweep(d,state.p,state.target,player))state.target=state.p;
+        continue;
+      }
+      state.p=next;
+      changed=true;
+    }
+    if(changed)dirty();
+    return changed;
+  }
+  function blocked(x,z,f,r=.135){return active.some(d=>d.f===f&&intersects(d,d.state.p,x,z,r));}
+  function parts(mode="walk"){
+    const key=mode===true?"floor":mode;
+    if(cache[key])return cache[key];
+    const out=[];
+    for(const d of active){
+      const h=key==="floor"?Math.min(d.h,.96):d.h;
+      for(const q of poses(d,d.state.p)) {
+        const V=(u,y,v)=>[q.x+q.ux*u-q.uz*v,d.y+y,q.z+q.uz*u+q.ux*v];
+        function solid(u,y,v,w,h,b,c,k){
+          if(w<=0||h<=0||b<=0)return;
+          const a=V(u,y,v), B=V(u+w,y,v), C=V(u+w,y+h,v), D=V(u,y+h,v);
+          const e=V(u,y,v+b), F=V(u+w,y,v+b), G=V(u+w,y+h,v+b), H=V(u,y+h,v+b);
+          const push=(a,b,c0,d0)=>out.push({tri:[a,b,c0],c,f:d.f,k,solid:false,cut:!!d.cut,doorId:d.id},{tri:[a,c0,d0],c,f:d.f,k,solid:false,cut:!!d.cut,doorId:d.id});
+          push(a,D,C,B);push(e,F,G,H);push(a,e,H,D);push(B,C,G,F);push(D,H,G,C);push(a,B,F,e);
+        }
+        const t=d.thickness, l=q.len, gap=.018;
+        if(d.glazed){
+          const st=.044, btm=.084, top=.050;
+          solid(gap,.022,-t/2,st,h-.022,t,METAL,"door");
+          solid(l-st,.022,-t/2,st,h-.022,t,METAL,"door");
+          solid(gap,.022,-t/2,l-gap,btm,t,METAL,"door");
+          solid(gap,h-top,-t/2,l-gap,top,t,METAL,"door");
+          solid(gap+st,.022+btm,-.004,l-gap-2*st,h-btm-top-.022,.008,TINT,"glass");
+        }else{
+          solid(gap,.018,-t/2,l-gap,h-.018,t,d.color,"door");
+          // A shallow accent ridge and readable dark handle on either face.
+          if(key!=="floor"){
+            solid(gap+.060,.072,-t/2-.003,.012,h-.15,.004,BRASS,"detail");
+            solid(gap+.060,.072,t/2,.012,h-.15,.004,BRASS,"detail");
+          }
+        }
+        if(key!=="floor"){
+          const yh=Math.min(1.015,h*.55),uu=l-(d.glazed ? .048 : .085);
+          for(const face of [-1,1]){
+            solid(uu,yh-.018,face*(t/2+.009)-.009,.033,d.glazed ? .105 : .042,.018,METAL,"detail");
+            if(!d.glazed)solid(uu-.068,yh,face*(t/2+.025)-.008,.087,.014,.017,METAL,"detail");
+          }
+        }
+      }
+    }
+    cache[key]=out;
+    return out;
+  }
+  function reset(){states=new Map();active=[];dirty();}
+  return {build,nearest,toggle,step,blocked,parts,reset,get revision(){return revision},list:()=>active.map(d=>({id:d.id,name:d.name,f:d.f,open:d.state.target>=.5,progress:d.state.p}))};
+})();
+
+/* stand-alone mesh and scene renderer; no network or third-party runtime */
+function makeRenderer(canvas){
+const gl=canvas.getContext('webgl',{antialias:true,alpha:true,preserveDrawingBuffer:false}),ctx=gl?null:canvas.getContext('2d');
+let proj=null,mesh=null,sceneCache=[],ranges=[],bytes=0,p,w=1,h=1;
+const cmp=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], norm=v=>{let n=Math.sqrt(dot(v,v))||1;return v.map(a=>a/n)};
+function col(c){if(Array.isArray(c))return c.slice(0,3).map(v=>v>1?v/255:v);if(typeof c==='number') c='#'+c.toString(16).padStart(6,'0');c=String(c||'#d8c6b0');if(c.length===4)c='#'+[...c.slice(1)].map(s=>s+s).join('');return [1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255||0)}
+function mat(o){
+const a=o.eye,t=o.at,z=norm(cmp(a,t)),x=norm(cross([0,1,0],z)),y=cross(z,x), asp=w/h,near=.055,far=160,v=[x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,a),-dot(y,a),-dot(z,a),1],q=1/Math.tan((o.fov||53)*Math.PI/360),s=o.span||0,pr=s?[2/(s*asp),0,0,0,0,2/s,0,0,0,0,-2/(far-near),0,0,0,-(far+near)/(far-near),1]:[q/asp,0,0,0,0,q,0,0,0,0,-(far+near)/(far-near),-1,0,0,-2*near*far/(far-near),0];
+let r=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++)for(let k=0;k<4;k++)r[i*4+j]+=pr[k*4+j]*v[i*4+k];return r}
+function screen(a,m=proj){let x=a[0],y=a[1],z=a[2],v=m[3]*x+m[7]*y+m[11]*z+m[15];return [((m[0]*x+m[4]*y+m[8]*z+m[12])/v*.5+.5)*w,(.5-(m[1]*x+m[5]*y+m[9]*z+m[13])/v*.5)*h,(m[2]*x+m[6]*y+m[10]*z+m[14])/v,v]}
+const VERT='attribute vec3 aPos,aNormal,aColor;attribute vec2 aKind;uniform mat4 m;varying lowp vec3 shade; varying highp vec3 loc;varying mediump vec2 kind;void main(){loc=aPos;kind=aKind;float lam=dot(aNormal,normalize(vec3(-.48,.88,.53)));float light=.82+.19*max(0.,lam)-.10*max(0.,-lam);shade=aColor*light+vec3(.025,.021,.016)*max(0.,aNormal.y);gl_Position=m*vec4(aPos,1.);}';
+const FRAG='precision mediump float;varying lowp vec3 shade; varying highp vec3 loc;varying mediump vec2 kind;void main(){vec3 c=shade;if(kind.x>.5&&kind.x<1.5){float row=floor(loc.x/.19);float joint=mod(loc.x,.19);float end=mod(loc.z+mod(row,3.)*.63,1.91);float grain=sin(loc.x*198.+1.3*sin(loc.z*1.6)+.29*sin(loc.z*7.))*.007;c+=vec3(grain+.012*sin(row*76.));if(joint<.006||end<.008)c*=.90;}if(kind.x>1.5&&kind.x<2.5){float g=min(mod(loc.x+24.,.6),mod(loc.z+24.,.6));if(g<.009)c*=.94;}gl_FragColor=vec4(c,kind.y);}';
+let buf,uni,apos,anorm,acol,akind;
+if(gl){function shader(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s}
+p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,VERT));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,FRAG));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));gl.useProgram(p);buf=gl.createBuffer();uni=gl.getUniformLocation(p,'m');apos=gl.getAttribLocation(p,'aPos');anorm=gl.getAttribLocation(p,'aNormal');acol=gl.getAttribLocation(p,'aColor');akind=gl.getAttribLocation(p,'aKind');gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(0,0,0,0)}
+function load(parts){sceneCache=[];let solid=[],blends=[];function face(points,b,n,kind,alpha){
+const cc=col(b.c),dst=alpha<.99?blends:solid;
+if(!gl)sceneCache.push([points,cc,n,alpha]);
+for(let j=1;j<points.length-1;j++)for(let v of [points[0],points[j],points[j+1]])dst.push(...v,...n,...cc,kind,alpha)}
+for(let b of parts){let alpha=b.k==='glass'?(b.f===2&&(b.doorId?.startsWith('2f-balcony')||b.z>7.10&&b.z<7.17)?.39:.24):1,kind=0;if(b.tri){let a=b.tri;let n=norm(cross(cmp(a[1],a[0]),cmp(a[2],a[0])));if(n[1]<0&&b.k==='roof')n=n.map(v=>-v);face(a,b,n,0,alpha);continue}let x=b.x,y=b.y,z=b.z,X=x+b.w,Y=y+b.h,Z=z+b.d;
+if(!Number.isFinite(X+Y+Z))continue;const v=[[x,y,z],[X,y,z],[X,y,Z],[x,y,Z],[x,Y,z],[X,Y,z],[X,Y,Z],[x,Y,Z]];for (let [ids,n] of [[[4,7,6,5],[0,1,0]],[[0,1,2,3],[0,-1,0]],[[0,4,5,1],[0,0,-1]],[[3,2,6,7],[0,0,1]],[[0,3,7,4],[-1,0,0]],[[1,5,6,2],[1,0,0]]]){kind=n[1]>.5&&b.k==='floor'&&b.f>0&&b.f<5?1:n[1]>.5&&['site','deck'].includes(b.k)?2:0;face(ids.map(i=>v[i]),b,n,kind,alpha)}}
+if(gl){mesh=new Float32Array(solid.length+blends.length);mesh.set(solid);mesh.set(blends,solid.length);ranges=[solid.length/11,blends.length/11];gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,mesh,gl.STATIC_DRAW);for(let [loc,n,off] of [[apos,3,0],[anorm,3,3],[acol,3,6],[akind,2,9]]){gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,n,gl.FLOAT,false,44,off*4)}}}
+function draw(cam){const box=canvas.getBoundingClientRect(),dpr=gl?Math.min(window.devicePixelRatio||1,1.7):Math.min(1,770/Math.max(1,box.width),560/Math.max(1,box.height));w=Math.max(1,box.width);h=Math.max(1,box.height);const bw=(w*dpr)|0,bh=(h*dpr)|0;if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh}proj=mat(cam);
+if(gl){gl.viewport(0,0,bw,bh);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(uni,false,proj);gl.disable(gl.BLEND);gl.depthMask(true);gl.drawArrays(gl.TRIANGLES,0,ranges[0]||0);gl.enable(gl.BLEND);gl.depthMask(false);gl.drawArrays(gl.TRIANGLES,ranges[0]||0,ranges[1]||0);gl.depthMask(true)}
+else{
+const W=canvas.width,H=canvas.height;let img=ctx.createImageData(W,H),pixels=img.data,depth=new Float32Array(W*H);depth.fill(2);
+const tr=a=>{const m=proj,x=a[0],y=a[1],z=a[2];return [0,1,2,3].map(i=>m[i]*x+m[i+4]*y+m[i+8]*z+m[i+12])};
+function raster(A,B,C,cl,alpha){let loX=Math.max(0,Math.floor(Math.min(A[0],B[0],C[0]))),hiX=Math.min(W-1,Math.ceil(Math.max(A[0],B[0],C[0]))),loY=Math.max(0,Math.floor(Math.min(A[1],B[1],C[1]))),hiY=Math.min(H-1,Math.ceil(Math.max(A[1],B[1],C[1])));
+ if(loX>hiX||loY>hiY)return;let by=B[1]-C[1],cx=C[0]-B[0],cy=C[1]-A[1],ax=A[0]-C[0],v=by*ax+cx*(A[1]-C[1]);if(Math.abs(v)<.0001)return;
+ const inv=1/v,fx=by*inv,fy=cx*inv,gx=cy*inv,gy=ax*inv,dA=A[2]-C[2],dB=B[2]-C[2];
+ for(let y=loY;y<=hiY;y++){let a=fx*(loX+.5-C[0])+fy*(y+.5-C[1]),b=gx*(loX+.5-C[0])+gy*(y+.5-C[1]);for(let x=loX,ix=y*W+loX;x<=hiX;x++,ix++,a+=fx,b+=gx){if(a<-.00001||b<-.00001||a+b>1.00001)continue;let d=C[2]+a*dA+b*dB;if(d< -1||d>1||d>depth[ix]+.00000004)continue;let j=ix*4;if(alpha>=.99){depth[ix]=d;pixels[j]=cl[0];pixels[j+1]=cl[1];pixels[j+2]=cl[2];pixels[j+3]=255}else{let old=pixels[j+3]/255,oa=alpha+old*(1-alpha);for(let k=0;k<3;k++)pixels[j+k]=(cl[k]*alpha+pixels[j+k]*old*(1-alpha))/oa;pixels[j+3]=oa*255}}}}
+let translucent=[];for(let [face,cc,n,alpha] of sceneCache){let vs=face.map(tr),out=[];for(let i=0;i<vs.length;i++){let a=vs[i],b=vs[(i+1)%vs.length],da=a[2]+a[3],db=b[2]+b[3];if(da>=0)out.push(a);if((da>=0)!==(db>=0)){let t=da/(da-db);out.push(a.map((v,j)=>v+(b[j]-v)*t))}}if(out.length<3)continue;let s=out.map(v=>[(v[0]/v[3]*.5+.5)*W,(.5-v[1]/v[3]*.5)*H,v[2]/v[3]]);let lam=dot(n,[-.44,.83,.51]),l=.82+.19*Math.max(0,lam)-.1*Math.max(0,-lam),color=cc.map((c,i)=>Math.min(255,Math.round((c*l+(.025-.004*i)*Math.max(0,n[1]))*255)));
+for(let i=1;i<s.length-1;i++){if(alpha>=.99)raster(s[0],s[i],s[i+1],color,alpha);else translucent.push([s[0],s[i],s[i+1],color,alpha])}}
+for(let args of translucent)raster(...args);ctx.putImageData(img,0,0)}}
+
+return {load,draw,screen,gl:!!gl};
+}
+
+(()=>{
+'use strict';
+const $=v=>document.querySelector(v), $$=v=>Array.from(document.querySelectorAll(v)), cvs=$('#scene'),map=$('#map'), r=makeRenderer(cvs), modeName={floor:'間取りを俯瞰',outside:'外観',walk:'室内を歩く'}, room=['','玄関・水まわり','リビング・ダイニング','子ども室','主寝室・書斎','ルーフテラス'], title=['基本案｜アイランド','PLAN ②｜L型キッチン','PLAN ③｜横一列のキッチン','PLAN ④｜独立ホールとソファ'], desc=['デスクと収納を左壁に沿わせ、右手に独立したアイランドを置く案です。','コンロとシンクでL字をつくり、ダイニングをその手前に配置します。','コンロとシンクを横一列にまとめる案。②に切り替えるとカウンターの折れの違いが分かります。','階段・EVのホールを建具で区切り、手前にダイニング、ソファ、右側にキッチンを置く案です。'];
+let mode='floor',floor=2,plan=0,roof=0,cellarDepth=.90,lev=[],model,shown=[],cam,az=.75,pitch=.62,zoom=1,needs=true,geoDirty=true,anim=null,carY=0,keys={},yaw=Math.PI,tilt=0,px=2.3,pz=3.25,eye=0,oldTime=0,toastID=0,arriveLock=0,drag=null,mapInfo=null,approach=null,stopTravel=false;
+const min=(x,a,b)=>Math.max(a,Math.min(b,x)), len=(x,z)=>Math.hypot(x,z), level=f=>f===-1?'半地下':f===5?'RF':f+'F', floorMax=()=>roof?5:4, by=(v,k)=>v.sort((a,b)=>a[k]-b[k]), sign=v=>v<0?-1:1;
+room[-1]='ワインセラー（仮設定）';
+const geom=(x,y,z,w,h,d,c,f,k,solid=false,cut=false)=>({x,y,z,w,h,d,c,f,k,solid,cut});
+function levels(){lev=roof?[0,.250,3.32,6.49,9.51,12.53]:[0,.350,3.35,6.745,9.895,13.045];lev[-1]=lev[1]-cellarDepth}
+function toast(s){$('#toast').textContent=s;$('#toast').classList.add('show');$('#toast').hidden=false;clearTimeout(toastID);toastID=setTimeout(()=>{$('#toast').classList.remove('show');$('#toast').textContent=''},3800)}
+function addCore(m){let a=m.parts;const add=(...args)=>a.push(geom(...args));
+for(let f=1;f<=4;f++){let y=lev[f],H=lev[f+1]-y;
+ const wall='#d6c9b5',oak='#a57951',ink='#585d55';
+ add(1.43,y,0,.09,H-.07,1.53,wall,f,'wall',true);add(2.76,y,0,.09,H-.07,1.53,wall,f,'wall',true);add(1.52,y,0,1.24,H-.07,.09,wall,f,'wall',true);
+ add(1.46,y,1.5,.24,2.13,.10,'#9e9e91',f,'wall',true);add(2.58,y,1.5,.24,2.13,.1,'#9e9e91',f,'wall',true);add(1.69,y+2.08,1.00,.9,.12,.61,'#a9aba1',f,'wall');add(1.57,y+.02,.14,1.13,.045,1.28,'#b0ad9e',f,'floor');
+ add(2.63,y+1.02,1.61,.105,.22,.036,ink,f,'detail');add(2.658,y+1.11,1.65,.047,.047,.015,'#f4d284',f,'detail');
+ // Cabin is open at the active landing; other floors show closed leaves.
+ if((mode!=='walk'||(f!==floor&&!anim))){add(1.70,y+.025,1.54,.433,2.03,.045,'#bcc1b7',f,'liftDoor');add(2.147,y+.025,1.54,.433,2.03,.045,'#b0b6ad',f,'liftDoor')}
+ m.labels.push({x:2.13,y:y+1.64,z:1.53,t:'EV',f});
+ if(f===4&&!roof)continue;
+ let sy=y,sh=H,N=8,t=.274,zfront=2.82,zback=zfront-N*t;
+ for(let i=0;i<N;i++){let z=zfront-(i+1)*t, y1=sy+sh*(i+1)/(N*2+1);add(2.90,y1-.145,z,.89,.145,t+.013,'#bc956c',f,'stair');add(2.90,y1,z+t-.025,.89,.017,.039,'#d6b994',f,'detail');let y2=sy+sh*(N+2+i)/(N*2+1);add(3.97,y2-.145,zback+i*t,.89,.145,t+.013,'#bc956c',f,'stair');add(3.97,y2,zback+i*t,.89,.017,.04,'#d6b994',f,'detail');
+ // Slender central guard posts and segmented rail maintain slope.
+ if(i%2===0){add(3.78,y1,z+.13,.026,.81,.026,ink,f,'rail');add(3.96,y2,zback+i*t+.13,.026,.81,.026,ink,f,'rail')}
+ add(3.765,y1+.81,z,.055,.045,t+.02,oak,f,'rail');add(3.945,y2+.81,zback+i*t,.055,.045,t+.02,oak,f,'rail')}
+ add(2.9,sy+sh*9/17-.14,.08,1.96,.14,zback-.06,'#bf9c78',f,'stair');m.labels.push({x:3.84,y:y+.57,z:2.96,t:'折返し階段',f});
+ }
+ return m}
+function rebuild(){levels();model=extendCellar(addCore(window.buildHome({roof,plan,lev})),lev);HomeDoors.build(model,{roof,plan,lev,extraDoors:[{id:'cellar-wine',name:'セラー室の扉',f:-1,x:3.945,z:.27,dx:0,dz:.86,h:1.94,angle:Math.PI/2,open:true}]});sync();filter();needs=true}
+function filter(){let base=lev[floor],showB=floor===-1||anim?.type==='cellar',parts=model.parts.concat(HomeDoors.parts(mode)).filter(b=>showB?!b.cellarCover:!b.cellarInteriorOnly&&!(b.f===-1&&b.doorId));
+if(mode==='outside'){shown=parts.filter(b=>b.f>=0&&(!['furn','decor','detail','stair','liftDoor'].includes(b.k)||b.f===0)); }
+else if(mode==='floor'){shown=parts.filter(b=>b.f===floor&&!['roof','ceiling'].includes(b.k)&&!b.cut).map(b=>{
+ if(b.k==='wall'&&!b.tri&&b.h>1.18&&b.z>1.0)return {...b,h:Math.min(b.h,1.12)};return b});}
+else if(floor===-1||anim?.type==='cellar'){shown=parts.filter(b=>b.f===-1||b.f===1&&((b.x>2.8&&b.z<4)||anim?.type==='cellar')||b.f===0&&anim?.type==='cellar');}
+else{shown=parts.filter(b=>((floor===1&&b.f===-1&&b.k==='stair')||b.f===floor||b.f===0||b.f===Math.min(floor+1,5)||anim?.type==='stairs'&&b.f===anim.from||anim?.type==='stairs'&&b.f===anim.to)&&(!(b.k==='liftDoor'&&(b.f===floor||anim?.type==='lift'&&(b.f===anim.from||b.f===anim.to)))));if(floor<5&&!anim){let ceil=lev[floor]+(floor===2?2.5:2.4);shown.push(geom(.05,ceil,3.03,4.85,.038,(floor<=2?7.19:5.84)-3.03,'#f3efdf',floor,'ceiling'));}}
+r.load(shown);geoDirty=false;needs=true}
+function sync(){document.body.dataset.mode=mode;$('#currentMode').textContent=modeName[mode];$('#floorTitle').textContent=mode==='outside'?'外から見る':level(floor)+'　'+room[floor];$('#planTitle').textContent=title[plan];$('#caption').textContent=mode==='outside'?(roof?'屋上案。正面2階にはガラス扉・中央FIX窓と、その上の勾配屋根（下屋）があります。屋上へは後方の階段室から。':'屋根あり案。最上部は切妻屋根、正面2階のバルコニーにはガラス扉・中央FIX窓、その上に勾配屋根（下屋）があります。'):floor===-1?'図面で分かるのは、1階の階段下にワインセラーがあることまでです。床の深さは不明です。現在は比較用の'+(cellarDepth<1?'浅い表示':'深い表示')+'で、階段・天井・棚も仮の形です。':floor===2?desc[plan]:['','車庫からは正面の屋外を通って右の玄関へ。車庫から室内への直接の扉はありません。半地下の位置は図面にありますが、室内から下りる入口・経路は仮の表示です。','','寝る・学ぶ・収納する場所を設けた子ども室のフロアです。','主寝室は正面側、書斎のコーナーは奥の左側です。','後方の階段室を回り込む、L字形のテラスです。'][floor];
+for(let [key,val] of [['mode',mode],['plan',plan],['roof',roof],['floor',floor]])for(let el of $$('[data-'+key+']')){if(el===document.body)continue;el.setAttribute('aria-pressed',String(el.dataset[key]==val));el.classList.toggle('active',el.dataset[key]==val);if(key==='floor'&&el.dataset.floor==='5')el.disabled=!roof}
+for(const b of [$('#cellarShallow'),$('#cellarDeep')]){if(b){let on=(b.id==='cellarShallow')===(cellarDepth<1);b.setAttribute('aria-pressed',String(on));b.classList.toggle('active',on);b.disabled=!!anim}}
+$('#upstairs').disabled=floor>=floorMax()||!!anim||outsideWalk();$('#downstairs').disabled=floor===-1||!!anim||outsideWalk();$('#lift').disabled=floor<1||floor===5||!!anim||outsideWalk();$('#downstairs').setAttribute('aria-label',floor===1?'半地下ワインセラーへ下りる':'階段で下へ');$('#upstairs').setAttribute('aria-label',floor===-1?'1階に戻る':'階段で上へ');map.setAttribute('aria-label',level(floor)+'の平面図。空いている位置を押すと歩行を開始');}
+function swMode(v){if(anim){toast('移動が終わってから切り替えられます');return}if(v==='walk'&&mode!=='walk')spawn(floor);if(v==='outside'&&mode!=='outside'){az=.42;pitch=.55;zoom=.94}mode=v;$('#liftPanel').hidden=true;drag=null;rebuild();if(v==='walk')cvs.focus({preventScroll:true})}
+function change(f,keep=false){if(anim)return false;if(f>floorMax()||(f<1&&f!==-1))return false;floor=f;if(mode==='outside')mode='floor';if(mode==='walk'&&!keep)spawn(f);rebuild();return true}
+function spawn(f){let loc=f===-1?[3.66,2.15]:[[0,0],[3.49,6.74],[2.16,6.62],[2.12,2.33],[2.13,2.32],[3.52,3.41]][f];px=loc[0];pz=loc[1];yaw=f===-1?-2.40:f===1?Math.PI:f===2?Math.PI-.04:0;tilt=f===2||f===-1?-.14:-.06;eye=lev[f]+1.52;arriveLock=performance.now()+700;
+ if(model&&blocked(px,pz,f)){let pt=nearestFree(px,pz,f);if(pt){[px,pz]=pt}}}
+function outsideWalk(){return mode==='walk'&&floor===1&&(pz>7.20||px<3.04&&pz>3.78)}
+function walkBaseY(x,z){if(floor!==1||z<=7.18)return lev[floor];if(x<3.07&&z<8.73)return .08+(lev[1]-.08)*(8.73-z)/1.55;if(x>3.85&&z<8.73){if(z<7.30)return lev[1]-(lev[1]-.226)*(z-7.18)/.12;return z<7.5?.226:z<7.97?.168:.108}return z<9.04?.08:-.09}
+function depth(f){return f===-1?2.90:f<=2?7.2:5.85}
+function blocked(x,z,f=floor){if(HomeDoors.blocked(x,z,f,.135))return true;if(f===-1&&(x<3.06||x>4.72||z<.25||z>2.64||(x>3.99&&z>1.02)))return true;let maxZ=f===2&&x>.33&&x<4.57?7.68:f===1?9.52:depth(f)-.18;
+ // Outside the front: the driveway and entrance porch join beyond the planting strip,
+ // not through the indoors. Moving across the sidewalk avoids the planter at z7.21..8.54.
+ if(f===1&&z>7.19&&z<8.70&&x>3.03&&x<3.87)return true;if(x<.19||x>4.76||z<.18||z>maxZ)return true;let y=lev[f];for(let b of model.parts){if(b.f!==f||!b.solid||b.tri||b.k==='stair'||b.k==='floor'||b.k==='rail'||b.k==='liftDoor'||b.k==='roof')continue;if(b.y>y+1.7||b.y+b.h<y+.21)continue;let R=.135;if(x>b.x-R&&x<b.x+b.w+R&&z>b.z-R&&z<b.z+b.d+R)return true}return false}
+function nearestFree(x,z,f=floor){if(!blocked(x,z,f))return [x,z];for(let r=.13;r<1.8;r+=.11)for(let i=0;i<20;i++){let a=i*Math.PI/10,X=x+Math.cos(a)*r,Z=z+Math.sin(a)*r;if(!blocked(X,Z,f))return [X,Z]}return null}
+function ghostCheck(x,z){return floor!==-1&&x>=2.85&&z<=2.83}
+function move(dx,dz){let wasOut=outsideWalk(),xx=px+dx,zz=pz+dz;
+ if(!anim&&floor===-1&&performance.now()>arriveLock&&px>=3.99&&pz<=1.03&&zz>1.0&&zz>pz){stairs(1);return}
+ if(!anim&&floor===1&&!wasOut&&performance.now()>arriveLock&&pz>=2.90&&zz<=3.01&&zz<pz&&xx>3.55&&xx<3.86){stairs(-1);return}
+ if(!anim&&floor>0&&performance.now()>arriveLock&&pz>=2.78&&zz<=2.89&&zz<pz &&xx>2.95){if(xx<3.85&&floor<floorMax()){stairs(1);return}
+ if(xx>3.99&&floor>=1){stairs(-1);return}}
+ if(!blocked(xx,pz)&&!ghostCheck(xx,pz))px=xx;
+ if(!blocked(px,zz)&&!ghostCheck(px,zz))pz=zz;
+ if(!anim){eye=walkBaseY(px,pz)+1.52;if(wasOut!==outsideWalk())sync()}needs=true}
+function pathPose(from,t){const y=lev[from],H=lev[from+1]-y;let p=[[3.35,y,3.01],[3.35,y+H*.46,.60],[3.35,y+H*.53,.34],[4.41,y+H*.53,.34],[4.41,y+H*.58,.66],[4.41,y+H,2.87],[4.38,y+H,3.06]],lenS=[0,.36,.44,.56,.64,.96,1];t=min(t,0,1);let i=lenS.findIndex((v,i)=>i&&v>=t);if(i<1)i=1;let k=(t-lenS[i-1])/(lenS[i]-lenS[i-1]);return p[i-1].map((v,j)=>v+(p[i][j]-v)*k)}
+function cellarRoute(d){const from=floor,to=d>0?1:-1;mode='walk';$('#liftPanel').hidden=true;anim={type:'cellar',from,to,d,at:performance.now(),dur:3150};keys={};rebuild();toast(d>0?'半地下 → 1F　階段を上ります':'1F → 半地下　ワインセラーへ下ります（仮設定）');cvs.focus({preventScroll:true})}
+function stairs(d){if(anim)return;if(outsideWalk()){toast('車庫からは、いったん屋外に出て右手の玄関からお入りください');return}if((floor===1&&d<0)||(floor===-1&&d>0)){cellarRoute(d);return}if(floor+d<1||floor+d>floorMax())return;let from=floor,to=floor+d;mode='walk';$('#liftPanel').hidden=true;anim={type:'stairs',from,to,d,at:performance.now(),dur:4400};keys={};rebuild();toast(level(from)+' → '+level(to)+'　折返し階段を'+(d>0?'上ります':'下ります'));cvs.focus({preventScroll:true})}
+function useLift(){if(outsideWalk()){toast('エレベーターは、右手の玄関から入った室内にあります');return}if(anim||floor<1||floor>4)return;mode='walk';px=2.14;pz=.84;eye=lev[floor]+1.52;yaw=0;tilt=-.04;$('#liftPanel').hidden=false;for(let e of $$('[data-lift]'))e.disabled=Number(e.dataset.lift)===floor;rebuild()}
+function liftTo(to){if(anim||to===floor||to<1||to>4)return;$('#liftPanel').hidden=true;mode='walk';anim={type:'lift',from:floor,to,at:performance.now(),dur:Math.min(5100,1350+Math.abs(to-floor)*780)};keys={};rebuild();toast('エレベーター：'+level(floor)+' → '+level(to));cvs.focus({preventScroll:true})}
+function cabinFrame(a,u,fy){const closed=min(Math.min(u/.17,(1-u)/.17),0,1),p=[],A=(x,dy,z,w,h,d,c,k='wall')=>p.push(geom(x,fy+dy,z,w,h,d,c,a.from,k));
+A(1.55,-.05,.1,1.17,.09,1.42,'#aca58e','floor');A(1.55,2.08,.1,1.17,.065,1.42,'#e3decf');A(1.56,0,.14,.035,2.08,1.36,'#c4b195');A(2.69,0,.14,.035,2.08,1.36,'#c4b195');A(1.55,0,.11,1.17,2.08,.05,'#d1bda2');A(1.62,2.052,.30,.98,.026,.40,'#fff5ca');A(1.60,.83,.89,.03,.045,.52,'#746856');A(2.66,.83,.89,.03,.045,.52,'#746856');
+A(1.55,0,1.48,.145,2.08,.07,'#afa38e');A(2.58,0,1.48,.15,2.08,.07,'#afa38e');A(1.695,0,1.50,Math.max(.02,.445*closed),2.03,.045,'#b9bdaf');A(2.58-.445*closed,0,1.50,Math.max(.02,.445*closed),2.03,.045,'#abb2a5');A(2.59,1.15,1.462,.12,.28,.02,'#4c5651');A(2.62,1.34,1.45,.053,.025,.01,'#e0bf87');
+let behind=model.parts.filter(b=>Math.abs(lev[b.f]-fy)<.9&&['wall','floor','furn','finish'].includes(b.k)&&b.z>1.57&&b.d>0);r.load([...behind,...p]);}
+function travel(now){if(!anim)return;let {type,from,to,d}=anim,u=min((now-anim.at)/anim.dur,0,1);if(type==='cellar'){let s=d<0?u:1-u;
+const points=[[3.58,lev[1],2.99],[4.35,lev[1],2.71],[4.40,lev[-1],.97],[4.38,lev[-1],.58]];const breaks=[0,.17,.86,1];let i=1;while(i<3&&s>breaks[i])i++;let t=(s-breaks[i-1])/(breaks[i]-breaks[i-1]),b=points[i-1],c=points[i];px=b[0]+(c[0]-b[0])*t;pz=b[2]+(c[2]-b[2])*t;eye=b[1]+(c[1]-b[1])*t+1.52+.016*Math.sin(s*16*Math.PI);yaw=d<0?(s<.17?Math.PI*(.55+.45*t):Math.PI):0;tilt=d<0?-.21:.10}
+else if(type==='stairs'){
+let q=d===1?u:1-u,[x,Y,z]=pathPose(Math.min(from,to),q),p2=pathPose(Math.min(from,to),min(q+.025*d,0,1));px=x;pz=z;eye=Y+1.48+.022*Math.sin(u*Math.PI*30);if(u<.99)yaw=Math.atan2(p2[0]-x,p2[2]-z);tilt=d>0?.04:-.19}
+else{let smooth=u*u*(3-2*u);px=2.14;pz=.84;eye=lev[from]+(lev[to]-lev[from])*smooth+1.52;yaw=0;tilt=-.045;cabinFrame(anim,u,eye-1.52);let stop=from;for(let i=1;i<=4;i++)if(Math.abs(lev[i]+1.52-eye)<Math.abs(lev[stop]+1.52-eye))stop=i;$('#floorTitle').textContent='EV　'+level(stop)+'　'+(to>from?'↑':'↓')}
+if(u===1){anim=null;floor=to;let loc=type==='cellar'?(to===-1?[4.38,.61]:[3.58,3.02]):type==='lift'?[2.14,1.9]:[d===1?4.39:3.35,3.04];let safe=nearestFree(...loc,to)||loc;[px,pz]=safe;eye=lev[to]+1.52;yaw=to===-1?-Math.PI/2:0;tilt=to===-1?-.19:-.075;arriveLock=now+970;rebuild();toast(level(to)+'　'+room[to]+' に到着しました')}needs=true}
+function camera(){if(mode==='walk'){let c=Math.cos(tilt);return {eye:[px,eye,pz],at:[px+Math.sin(yaw)*c,eye+Math.sin(tilt),pz+Math.cos(yaw)*c],fov:68}}
+ let isExt=mode==='outside',rect=cvs.getBoundingClientRect(),asp=rect.width/rect.height,cy=isExt?(roof?7.15:6.65):lev[floor]+.74,cz=isExt?3.26:depth(floor)/2-.03,cx=!isExt&&floor===-1?3.90:2.48,dist=isExt?35:20;
+ let sc=(isExt?19.2:floor===-1?4.75:10.2)*zoom;if(asp<1)sc=Math.max(sc,(isExt?9.6:floor===-1?4.2:9.7)/asp*zoom);
+ let a=az,el=isExt?min(pitch-.25,-.04,1.13):pitch;return {eye:[cx+Math.sin(a)*Math.cos(el)*dist,cy+Math.sin(el)*dist,cz+Math.cos(a)*Math.cos(el)*dist],at:[cx,cy,cz],span:sc}}
+function minimap(){const g=map.getContext('2d'),box=map.getBoundingClientRect(),w=box.width,h=box.height,dr=Math.min(devicePixelRatio||1,2);if(!w||!h)return;if(map.width!==Math.round(w*dr)||map.height!==Math.round(h*dr)){map.width=Math.round(w*dr);map.height=Math.round(h*dr)}g.setTransform(dr,0,0,dr,0,0);g.clearRect(0,0,w,h);let d=floor===1?9.52:depth(floor),x0=floor===-1?2.85:0,foot=4.95-x0,s=Math.min((w-22)/foot,(h-20)/d),ox=(w-foot*s)/2-x0*s,oz=(h-d*s)/2;mapInfo={s,ox,oz};g.fillStyle='#e9e3d7';g.fillRect(ox+x0*s,oz,foot*s,d*s);if(floor===1){g.fillStyle='#c4c4b5';g.fillRect(ox,oz+7.2*s,foot*s,(d-7.2)*s);g.fillStyle='#938a7f';g.fillRect(ox+3.17*s,oz+7.21*s,.56*s,1.33*s)}
+for(let b of model.parts){if(b.f!==floor||b.tri||b.k==='roof'||b.k==='floor'||b.k==='site'||b.k==='ceiling'||b.k==='glass'||b.k==='detail')continue;let isWall=b.k==='wall';if(!isWall&&b.k!=='stair'&&!b.solid)continue;g.fillStyle=isWall?'#6e7269':b.k==='stair'?'#b89e7e':'#c6b596';g.fillRect(ox+b.x*s,oz+b.z*s,Math.max(1,b.w*s),Math.max(1,b.d*s))}
+g.strokeStyle='#636a60';g.lineWidth=1;g.strokeRect(ox+x0*s,oz,foot*s,d*s);if(mode==='walk'){let x=ox+px*s,z=oz+pz*s;g.save();g.translate(x,z);g.rotate(-yaw);g.fillStyle='#146753';g.beginPath();g.moveTo(0,7);g.lineTo(-4,-3);g.lineTo(4,-3);g.closePath();g.fill();g.restore();g.fillStyle='#fff';g.beginPath();g.arc(x,z,1.4,0,7);g.fill()}g.fillStyle='#59615c';g.font='9px sans-serif';g.textAlign='left';if(ox>25){g.fillText('奥',ox-18,oz+8);g.fillText('正面',ox-23,oz+d*s-2)}}
+const tags=document.createElement('div');tags.className='roomtags';tags.setAttribute('aria-hidden','true');cvs.after(tags);
+function roomlabels(){tags.replaceChildren();if(mode!=='floor')return;const B=cvs.getBoundingClientRect(),bins=[];
+ for(let b of model.labels.filter(q=>q.f===floor)){let [x,y]=r.screen([b.x,b.y+.45,b.z]);let wd=b.t.length*(B.width<550?8:10)+12;if(x<wd/2+5||x>B.width-wd/2-5||y<83||y>B.height-63||bins.some(v=>Math.abs(v[0]-x)<(wd+v[2])/2+2&&Math.abs(v[1]-y)<18))continue;let e=document.createElement('span');e.textContent=b.t;e.style.left=x+'px';e.style.top=y+'px';tags.append(e);bins.push([x,y,wd])}}
+function tick(now){const dt=Math.min(.046,(now-oldTime)/1000||0);oldTime=now;travel(now);if(HomeDoors.step(dt,{x:px,z:pz,f:floor})){filter();needs=true}if(mode==='walk'&&!anim&&$('#liftPanel').hidden){let forward=(keys.up?1:0)-(keys.down?1:0),side=(keys.right?1:0)-(keys.left?1:0);if(keys.yawL||keys.yawR){yaw+=((keys.yawL?1:0)-(keys.yawR?1:0))*dt*1.55;needs=true}if(forward||side){let m=dt*(keys.fast?2.2:1.4)/Math.max(1,Math.hypot(forward,side));move((forward*Math.sin(yaw)-side*Math.cos(yaw))*m,(forward*Math.cos(yaw)+side*Math.sin(yaw))*m)}}
+if(needs){cam=camera();r.draw(cam);doorPrompt();roomlabels();minimap();needs=false}requestAnimationFrame(tick)}
+for(let b of $$('[data-mode]'))if(b!==document.body)b.onclick=()=>swMode(b.dataset.mode);
+for(let b of $$('[data-plan]'))b.onclick=()=>{if(anim)return;plan=+b.dataset.plan;if(mode==='outside')mode='floor';floor=2;if(mode==='walk')spawn(2);rebuild()};
+for(let b of $$('[data-roof]'))b.onclick=()=>{if(anim)return;roof=+b.dataset.roof;if(!roof&&floor===5)floor=4;levels();if(mode==='walk')spawn(floor);rebuild()};
+for(let [id,val] of [['#cellarShallow',.90],['#cellarDeep',1.65]]){let b=$(id);if(b)b.onclick=()=>{if(anim)return;cellarDepth=val;levels();if(mode==='walk')eye=walkBaseY(px,pz)+1.52;rebuild();toast('半地下：深さは図面未記載。比較用の'+(val<1?'浅い表示':'深い表示')+'に切替えました')}}
+for(let b of $$('[data-floor]'))b.onclick=()=>change(+b.dataset.floor);
+for(let b of $$('[data-lift]'))b.onclick=()=>liftTo(+b.dataset.lift);
+$('#upstairs').onclick=()=>stairs(1);$('#downstairs').onclick=()=>stairs(-1);$('#lift').onclick=useLift;$('#liftClose').onclick=()=>{$('#liftPanel').hidden=true;px=2.14;pz=1.91;needs=true;cvs.focus({preventScroll:true})};
+$('#reset').onclick=()=>{if(anim)return;az=.75;pitch=.62;zoom=1;if(mode==='walk')spawn(floor);needs=true;toast('視点を戻しました')};
+map.onclick=e=>{if(anim||!mapInfo)return;const b=map.getBoundingClientRect(),{s,ox,oz}=mapInfo,x=(e.clientX-b.left-ox)/s,z=(e.clientY-b.top-oz)/s;if(x<(floor===-1?2.85:0)||x>4.95||z<0||z>(floor===1?9.52:depth(floor)))return;if(ghostCheck(x,z)){toast('階段は「上る」「下りる」で移動できます');return}let q=nearestFree(x,z);if(!q)return;mode='walk';[px,pz]=q;eye=walkBaseY(px,pz)+1.52;tilt=-.08;yaw=z<depth(floor)/2?0:Math.PI;rebuild();cvs.focus({preventScroll:true})};
+function nearDoor(){if(mode!=='walk'||anim||!$('#liftPanel').hidden)return null;return HomeDoors.nearest(px,pz,floor,1.27)}
+function doorPrompt(){let b=$('#doorAction'),d=nearDoor();b.hidden=!d;if(!d)return;b.textContent=d.name+'を'+(d.target?'閉める':'開ける')+'　E';b.setAttribute('aria-label',b.textContent)}
+function toggleNearest(){let d=nearDoor();if(!d)return false;let result=HomeDoors.toggle(d.id,{x:px,z:pz,f:floor});if(result.message)toast(result.message);if(result.ok){filter();needs=true}doorPrompt();return true}
+$('#doorAction').onclick=toggleNearest;
+const keyMap={KeyW:'up',ArrowUp:'up',KeyS:'down',ArrowDown:'down',KeyA:'left',KeyD:'right',ArrowLeft:'yawL',ArrowRight:'yawR',ShiftLeft:'fast',ShiftRight:'fast'};
+window.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#liftPanel').hidden=true;keys={};return}if(mode!=='walk'||!$('#liftPanel').hidden||e.target.tagName==='SELECT')return;if(keyMap[e.code]){keys[keyMap[e.code]]=true;e.preventDefault()}if(e.code==='KeyE'&&!e.repeat&&!anim){if(toggleNearest())return;if(floor===-1&&px>3.86&&pz<1.16){stairs(1);return}if(floor>=1&&floor<=4&&len(px-2.14,pz-1.50)<1.6)useLift();else if(len(px-3.85,pz-2.86)<1.5){let d=px<3.91?1:-1;if(floor+d>floorMax())d*=-1;stairs(d)}else toast('EVの前、または階段の足元で E を押してください')}});
+window.addEventListener('keyup',e=>{if(keyMap[e.code])keys[keyMap[e.code]]=false});window.addEventListener('blur',()=>{keys={};drag=null});
+for(let b of $$('[data-move]')){b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys[b.dataset.move]=true});for(let ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>keys[b.dataset.move]=false)}
+cvs.addEventListener('pointerdown',e=>{if(anim)return;drag={x:e.clientX,y:e.clientY,id:e.pointerId};cvs.setPointerCapture(e.pointerId);cvs.focus({preventScroll:true})});
+cvs.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id||anim)return;let x=e.clientX-drag.x,y=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;if(mode==='walk'){yaw-=x*.006;tilt=min(tilt-y*.0045,-1.02,.94)}else{az-=x*.008;pitch=min(pitch+y*.006,.12,1.45)}needs=true});
+for(let ev of ['pointerup','pointercancel','lostpointercapture'])cvs.addEventListener(ev,()=>drag=null);
+cvs.addEventListener('wheel',e=>{e.preventDefault();if(mode==='walk')return;zoom=min(zoom*Math.exp(e.deltaY*.0012),.53,1.70);needs=true},{passive:false});
+new ResizeObserver(()=>needs=true).observe(cvs);new ResizeObserver(()=>needs=true).observe(map);levels();rebuild();requestAnimationFrame(tick);
+})();
+
+</script>
+</body>
+</html>
